@@ -1,5 +1,8 @@
 # BurnNotice Implementation Roadmap: 10-Step Improvement Plan
 
+This project is released under the [Unlicense](https://unlicense.org).
+
+
 > **Status**: In Progress — Improvement Phase
 > **Last Updated**: 2026-11-27
 > **Version**: 0.9.3
