@@ -4,7 +4,7 @@ All notable changes to BurnNotice are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to semantic versioning.
 
-## 0.9.3 - 2026-12-26
+## [0.9.3] - 2026-12-26
 
 ### Added
 
@@ -31,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **CLI `eval` ragged input panic**: Added positive and negative activation row-dimension validation in `burnnotice eval` so ragged input returns a descriptive error instead of panicking during covariance estimation.
 - **Documentation accuracy**: Updated fuzz target and Prometheus metric counts, verified referenced paths, CLI flags, metrics, and threat-model documentation, reconciled `docs/cli.md` with all 16 subcommands and flags, and cleaned all markdownlint violations.
 
-## 0.9.0
+## [0.9.0]
 
 ### Added
 
@@ -41,3 +41,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 
 - Upgraded the Go toolchain to 1.27 and standardized licensing and dependency automation.
+
+[0.9.3]: https://github.com/23skdu/BurnNotice/releases/tag/v0.9.3

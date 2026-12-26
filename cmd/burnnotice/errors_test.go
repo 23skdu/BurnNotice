@@ -125,6 +125,17 @@ func TestCLI_JSONOutputAndDownloadFlags(t *testing.T) {
 	rootCmd.SetOut(&bytes.Buffer{})
 	rootCmd.SetErr(&bytes.Buffer{})
 
+	// --version prints the release version metadata via Cobra's version template.
+	var verOut bytes.Buffer
+	rootCmd.SetOut(&verOut)
+	rootCmd.SetArgs([]string{"--version"})
+	if err := executeRoot(); err != nil {
+		t.Fatalf("--version failed: %v", err)
+	}
+	if !strings.Contains(verOut.String(), "0.9.3") {
+		t.Errorf("--version output = %q", verOut.String())
+	}
+
 	// Validate with --json produces clean JSON to command writer.
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "model.onnx")

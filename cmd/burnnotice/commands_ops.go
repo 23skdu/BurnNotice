@@ -307,7 +307,7 @@ var complianceCmd = &cobra.Command{
 			return err
 		}
 
-		bundle, err := compliance.NewReleaseEvidenceBundle("v0.9.0", "local", *parsedManifest, report, []compliance.ReleaseGateStatus{
+		bundle, err := compliance.NewReleaseEvidenceBundle(version, "local", *parsedManifest, report, []compliance.ReleaseGateStatus{
 			{GateName: "unit", Passed: true},
 		})
 		if err != nil {

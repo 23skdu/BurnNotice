@@ -78,6 +78,7 @@ burnnotice [command] [flags]
 | Flag | Description |
 |---|---|
 | `-h, --help` | Show help for any command |
+| `--version` | Print the `burnnotice` binary version, commit SHA, and build timestamp (injected via `-ldflags`) |
 | `-v, --verbose` | Include full error cause-chain details in error reports (also affects `--json` error output) |
 | `--json` | Emit machine-readable JSON output (supported on `validate`, `aggregate`, and error reports across commands; `compliance`, `registry`, `ledger`, `eval`, `steer`, `sae`, and `policy` already emit JSON) |
 

@@ -14,7 +14,7 @@ CMD_BURN        := ./cmd/burnnotice
 CMD_DASH        := ./cmd/dashboard
 
 # Versioning and build metadata
-VERSION         ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "0.8.0-dev")
+VERSION         ?= $(shell git describe --tags --always --dirty 2>/dev/null || cat VERSION 2>/dev/null || echo "v0.9.3")
 COMMIT          ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 BUILD_DATE      ?= $(shell date -u +'%Y-%m-%dT%H:%M:%SZ')
 GO_VERSION      ?= $(shell go version 2>/dev/null | awk '{print $$3}')
@@ -178,9 +178,9 @@ lint: ## Run golangci-lint
 lint-full: fmt-check vet lint ## Run formatting, vet, and golangci-lint
 	@echo -e "$(COLOR_GREEN)Full lint pass complete.$(COLOR_RESET)"
 
-lint-docs: ## Run markdownlint on README, CHANGELOG, and docs/*.md
+lint-docs: ## Run markdownlint on README, CHANGELOG, and all docs/**/*.md
 	@if command -v markdownlint >/dev/null 2>&1; then \
-		markdownlint --config .markdownlint.jsonc README.md CHANGELOG.md docs/*.md; \
+		markdownlint --config .markdownlint.jsonc README.md CHANGELOG.md $(shell find docs -name '*.md' -type f | sort); \
 	else \
 		echo "markdownlint not installed; skipping"; \
 	fi

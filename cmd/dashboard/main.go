@@ -26,6 +26,13 @@ import (
 	"burnnotice/internal/web"
 )
 
+// Build metadata injected via -ldflags.
+var (
+	version = "v0.9.3"
+	commit  = "unknown"
+	date    = "unknown"
+)
+
 type dashboardApp struct {
 	handler    http.Handler
 	closeFn    func()
@@ -203,6 +210,6 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	log.Printf("Dashboard listening on :%s", port) // #nosec G706 -- port from env var, safe for logging
+	log.Printf("Dashboard %s (commit %s, built %s) listening on :%s", version, commit, date, port) // #nosec G706 -- port from env var, safe for logging
 	log.Fatal(srv.ListenAndServe())
 }

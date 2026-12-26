@@ -140,7 +140,7 @@ BurnNotice provides native, architecture-calibrated profiling, extraction, and s
 | [testing.md](docs/testing.md) | Testing strategy, 95%+ internal coverage, 97 fuzz targets, accuracy/oracle gates |
 | [roadmap.md](docs/roadmap.md) | Implementation roadmap, completed milestones, and reproducible quality gates |
 | [telemetry.md](docs/telemetry.md) | Telemetry schema, zero-knowledge privacy guarantees, `burnnotice aggregate` CLI |
-| [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |
+| [CHANGELOG.md](CHANGELOG.md) | Version history and release notes (current release: [v0.9.3](https://github.com/23skdu/BurnNotice/releases/tag/v0.9.3)) |
 | [arxiv/paper.pdf](arxiv/paper.pdf) | Full v0.8 technical paper ([LaTeX source](arxiv/paper.tex)) |
 
 ---

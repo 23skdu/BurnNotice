@@ -17,16 +17,17 @@ RUN go mod download
 
 COPY . .
 
-ARG TARGET_VARIANT=arm64
+ARG VERSION=v0.9.3
+ARG COMMIT_SHA=unknown
 
 RUN mkdir -p /out && \
-    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT_SHA}" \
         -o /out/darwin-arm64/burnnotice ./cmd/burnnotice && \
-    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT_SHA}" \
         -o /out/darwin-arm64/burnnotice-dashboard ./cmd/dashboard && \
-    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT_SHA}" \
         -o /out/darwin-amd64/burnnotice ./cmd/burnnotice && \
-    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT_SHA}" \
         -o /out/darwin-amd64/burnnotice-dashboard ./cmd/dashboard && \
     # Verify 64-bit Mach-O magic (0xfeedfacf little-endian: cf fa ed fe) on every binary.
     for f in /out/darwin-*/*; do \

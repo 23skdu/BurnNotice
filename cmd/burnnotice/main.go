@@ -29,6 +29,13 @@ import (
 
 const recommendedModel = "Qwen/Qwen2.5-0.5B"
 
+// Build metadata injected via -ldflags (defaults match the v0.9.3 release).
+var (
+	version = "v0.9.3"
+	commit  = "unknown"
+	date    = "unknown"
+)
+
 var rootCmd = &cobra.Command{
 	Use:   "burnnotice",
 	Short: "LLM Deception Detection and Alignment Monitoring",
@@ -875,6 +882,7 @@ func init() {
 	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "Include detailed error chain and debug context on failures")
 	rootCmd.PersistentFlags().Bool("json", false, "Emit machine-readable JSON output (including error reports)")
 	rootCmd.SilenceErrors = true
+	rootCmd.Version = fmt.Sprintf("%s (commit %s, built %s)", version, commit, date)
 
 	convertCmd.Flags().StringP("output", "o", "./onnx", "ONNX output directory")
 	convertCmd.Flags().Int("opset", 17, "ONNX opset version")
