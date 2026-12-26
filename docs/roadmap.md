@@ -57,7 +57,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (95.5), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
+- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
 - **90-95%**: web (90.0), zjson (90.0)
 - **Below 90%**: cmd/burnnotice (86.8)
 
@@ -100,7 +100,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/agent` (91.8% → 100%): cover cancelled contexts, OPA tool authorization errors and denials, adversarial shield branches, decorator/callback error propagation.
 - [x] `internal/wasm` (92.1% → 97.8%): cover custom WASM modules with no forward results, out-of-range memory reads, missing memory export, and closed-runtime instantiation errors.
 - [x] `internal/longbow` (91.8% → 97.5%): cover Flight DoPut/DoGet/DoAction paths via a stub Flight server, invalid Arrow dimensions, SQLite CHECK-constraint and scan errors.
-- [x] `internal/policy` (90.1% → 95.5%): cover WASM/HTTP construction and evaluation failures, rule filter mismatches, and Engine policy-ID fallback.
+- [x] `internal/policy` (90.1% → 97.2%): cover WASM/HTTP construction and evaluation failures, rule filter mismatches, and Engine policy-ID fallback.
 - [x] `internal/telemetry` (94.4% → 100%): cover marshal, write, and read failure paths.
 - [x] `cmd/dashboard` (94.9% → 100%): cover OTel/ledger init warnings, kill-switch broadcast, profiler worker callback, default port resolution.
 - [x] `internal/compliance` (94.0% → 100%): cover alert classification, ledger errors, benchmark/bundle validation and digest failures.
