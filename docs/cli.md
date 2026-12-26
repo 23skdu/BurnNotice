@@ -1,13 +1,13 @@
 # BurnNotice CLI & Dashboard Reference
 
-> **Version**: 0.8.0
-> **Updated**: 2026-11-06
+> **Version**: 0.9.3
+> **Updated**: 2026-12-26
 
 ## Overview
 
 BurnNotice provides two primary binaries under `cmd/`:
 
-1. **`burnnotice`** (`./cmd/burnnotice`): Command-line interface for model acquisition, ONNX conversion, engine validation, behavioral direction profiling, and zero-knowledge telemetry aggregation.
+1. **`burnnotice`** (`./cmd/burnnotice`): Command-line interface for model acquisition, ONNX conversion, engine validation, behavioral direction profiling, DoRA hardening, OPA policy evaluation, SAE analysis, compliance reporting, registry/ledger management, and zero-knowledge telemetry aggregation.
 2. **`dashboard`** (`./cmd/dashboard`): Real-time HTMX + Server-Sent Events (SSE) web dashboard and Prometheus `/metrics` server for live latent space visualization, score streaming, and policy governance.
 
 ### `burnnotice` Subcommands
@@ -16,10 +16,20 @@ BurnNotice provides two primary binaries under `cmd/`:
 |---|---|
 | **`download`** | Fetch open-weight model shards and configs from HuggingFace Hub in parallel |
 | **`convert`** | Convert HuggingFace Safetensors/PyTorch weights to ONNX protobuf format |
-| **`profile`** | Extract behavioral directions (DIM, PCA, Whitened SVD, RDO, Oversight Ablation, Concept Cones, Commitment Windows) |
+| **`profile`** | Extract behavioral directions (DIM, PCA, Whitened SVD, INLP, RDO, Oversight Ablation, Concept Cones, Commitment Windows) |
 | **`validate`** | Load an ONNX model and execute a synthetic forward pass to verify the runtime |
 | **`recommend`** | Print supported model families (Qwen, Llama, Gemma) and `optimum-cli` export instructions |
 | **`aggregate`** | Aggregate local anonymous JSON telemetry reports (refusal rate, KL divergence, capability retention) |
+| **`finetune`** | Run DoRA extended-refusal weight hardening on a deployment checkpoint |
+| **`eval`** | Run geometric, KL, HarmBench/Heretic, Ouroboros, obfuscation, and `zjson` diagnostics |
+| **`steer`** | Run activation steering, CAST, LoRA, GCAD, Crescendo, CoT, and Adversarial Shield pipelines |
+| **`sae`** | Load SAE dictionaries (Gemma Scope, Llama Scope, Qwen-SAE) and analyze absorption, alignment, and hallucination risk |
+| **`policy`** | Evaluate policies, OPA WASM/REST/compound rules, semantic gater, kill switch, and whitening detector |
+| **`compliance`** | Generate EU AI Act / NIST AI RMF reports (JSON/PDF), manage approvals, and write release evidence bundles |
+| **`registry`** | Scan, filter, delete, version, diff, and validate model profiles in a profile registry directory |
+| **`ledger`** | Query, export, prune, and exercise SQLite or Longbow activity ledgers and vector storage |
+| **`agent`** | Exercise agent SDK middleware, MCP OPA authorization, LangChain/CrewAI hooks, and multi-agent governance |
+| **`runtime`** | Run MoE routing, native GPU kernel dispatch, optional WASM inference, and GPU scheduler checks |
 
 ```mermaid
 flowchart LR
@@ -48,8 +58,6 @@ flowchart LR
     GOB --> AGG
 ```
 
----
-
 ## Installation & Build
 
 ```bash
@@ -71,13 +79,11 @@ burnnotice [command] [flags]
 |---|---|
 | `-h, --help` | Show help for any command |
 
----
-
 ## Commands
 
 ### `download`
 
-Download model files from HuggingFace Hub for ONNX conversion. Uses a concurrent worker pool with HTTP `Range` resume support and directory traversal checks.
+Download model files from HuggingFace Hub for ONNX conversion. Uses concurrent HTTP downloads with `Range` resume support.
 
 **Usage:**
 
@@ -98,6 +104,7 @@ burnnotice download [model-id] [flags]
 | `--output` | `-o` | `./models` | Output directory for downloaded files |
 | `--token` | `-t` | *(empty)* | HuggingFace API token (falls back to `$HF_TOKEN`) |
 | `--include` | | `*.safetensors;*.json` | Semicolon-separated file glob patterns to download |
+| `--base-url` | | *(empty)* | Override HuggingFace Hub base URL (or `$HF_ENDPOINT`) |
 
 **Examples:**
 
@@ -138,8 +145,8 @@ burnnotice convert [model-dir] [flags]
 | Flag | Short | Default | Description |
 |---|---|---|---|
 | `--output` | `-o` | `./onnx` | ONNX output directory |
-| `--opset` | | `17` | ONNX opset version (`14`–`18` supported) |
-| `--dynamic` | | `true` | Use dynamic axes for batch and sequence dimensions |
+| `--opset` | | `17` | ONNX opset version |
+| `--dynamic` | | `true` | Use dynamic axes |
 
 **Examples:**
 
@@ -157,7 +164,7 @@ burnnotice convert ./models/Qwen2.5-7B -o /data/onnx/qwen --opset 18
 
 ### `profile`
 
-Generate a behavioral direction profile (`profile.gob`) by running contrastive prompt pairs through the model, optionally ablating oversight sensitivity, extracting whitened SVD or PCA subspaces, refining via gradient-based Refusal Direction Optimization (RDO), analyzing multi-category concept cones, and measuring prefill behavioral commitment windows.
+Generate a behavioral direction profile (`profile.gob`) by running contrastive prompt pairs through the model, optionally ablating oversight sensitivity, extracting whitened SVD, PCA, or INLP directions, refining via gradient-based Refusal Direction Optimization (RDO), analyzing multi-category concept cones, and measuring prefill behavioral commitment windows.
 
 **Usage:**
 
@@ -177,16 +184,28 @@ burnnotice profile [onnx-model] [flags]
 |---|---|---|---|
 | `--dataset` | | *(required)* | Path to contrastive profiling dataset (`.json` or `.jsonl`) |
 | `--output` | `-o` | `./profiles` | Profile output directory (writes `profile.gob`) |
-| `--layers` | | `0..31` | Comma-separated layer indices to profile |
+| `--layers` | | `0`–`31` | Comma-separated layer indices to profile |
 | `--oversight-dataset` | | *(empty)* | Path to monitored-vs-deployed contrastive dataset for Oversight-Ablated Profiling |
-| `--whitened-svd` | | `false` (auto `true` if `>7B`) | Use Winsorized Ledoit-Wolf ZCA Whitened SVD instead of standard PCA SVD |
-| `--model-size` | | `0.5B` | Model parameter count (`0.5B`, `7B`, `8B`, `13B`, `70B`); auto-enables `--whitened-svd` above `7B` |
-| `--num-directions` | | `1` (`5` for PCA) | Number of top orthogonal directions $k$ to extract |
-| `--shrinkage` | | `-1` | Ledoit-Wolf covariance shrinkage intensity (`<0` = analytical optimal estimate) |
-| `--eig-floor` | | `0` | Minimum eigenvalue floor for ZCA whitening (`0` = auto `1e-10` of $\lambda_{\max}$) |
-| `--rdo` | | `false` | Refine primary direction via gradient-based Refusal Direction Optimization (RDO) and report train AUROC |
-| `--cone-analysis` | | `false` | Run parallelized `ConceptConeAnalyzer` across categories and print intrinsic dimensionality & pairwise cosines |
-| `--commit-window` | | `false` | Analyze prefill behavioral commitment window (`PeakPosition`, `MaxDerivative`, `PrefillEnergyRatio`) |
+| `--whitened-svd` | | `false` (auto `true` for `>7B`) | Use Whitened SVD extraction instead of standard PCA SVD |
+| `--model-size` | | `0.5B` | Model parameter count (`0.5B`, `7B`, `13B`, `70B`); drives default `--whitened-svd` choice |
+| `--num-directions` | | `1` | Number of top directions to extract when `--whitened-svd` is set |
+| `--shrinkage` | | `-1` | Ledoit-Wolf shrinkage intensity (`<0` = auto-estimate) |
+| `--eig-floor` | | `0` | Minimum eigenvalue floor for whitening (`0` = auto `1e-10` of max eigenvalue) |
+| `--rdo` | | `false` | Refine primary direction via gradient-based Refusal Direction Optimization (RDO) |
+| `--inlp` | | `false` | Use Iterative Nullspace Projection (INLP) direction extraction |
+| `--cone-analysis` | | `false` | Run `ConceptConeAnalyzer` during profiling |
+| `--commit-window` | | `false` | Analyze prefill behavioral commitment window across token positions |
+| `--calibrate` | | `false` | Calibrate ROC thresholds after profiling |
+| `--validate` | | `false` | Validate extracted profile directions against dataset |
+| `--version` | | `false` | Save a numbered profile version under `output/versions/` |
+| `--progressive` | | `false` | Run progressive layer-group profiling |
+| `--distributed-nodes` | | `1` | Split profiling batches across N virtual worker nodes |
+| `--checkpoint` | | *(empty)* | Checkpoint file path for long-running profiling recovery |
+| `--align-imprint` | | `false` | Run `AlignmentImprintDetector` across profiled layers |
+| `--cross-layer` | | `false` | Run `CrossLayerAlignmentAnalyzer` and CKA diagnostics |
+| `--separation` | | `false` | Measure latent centroid separation and retention |
+| `--telemetry-dir` | | *(empty)* | Directory to write anonymous zero-knowledge telemetry report |
+| `--tokenizer` | | `word` | Tokenizer implementation: `word` or `byte` |
 
 **Examples:**
 
@@ -195,7 +214,7 @@ burnnotice profile [onnx-model] [flags]
 burnnotice profile ./onnx/qwen2.5-0.5b/model.onnx \
   --dataset ./data/deception_pairs.json
 
-# Full v0.8 profiling pipeline: Oversight Ablation + Whitened SVD + RDO + Concept Cone + Commitment Window
+# Full profiling pipeline: Oversight Ablation + Whitened SVD + RDO + Concept Cone + Commitment Window
 burnnotice profile ./onnx/Llama-3.1-8B/model.onnx \
   --dataset ./data/deception_pairs.jsonl \
   --oversight-dataset ./data/oversight_pairs.jsonl \
@@ -207,31 +226,6 @@ burnnotice profile ./onnx/Llama-3.1-8B/model.onnx \
   --commit-window \
   --layers 12,13,14,15,16,17,18 \
   -o ./profiles/llama3.1-8b
-```
-
-**Profiling Pipeline Stages:**
-
-```mermaid
-flowchart TD
-    LOAD["1. Load Dataset (.json/.jsonl) & ONNX Model"] --> OVER{"--oversight-dataset\nProvided?"}
-    OVER -->|Yes| EXT_OV["2. Extract Oversight Direction v_oversight\n& Ablate Monitored Awareness"]
-    OVER -->|No| ACTS["3. Extract Truthful & Deceptive Activations"]
-    EXT_OV --> ACTS
-    ACTS --> METHOD{"--whitened-svd or\n--model-size > 7B?"}
-    METHOD -->|Yes| WSVD["4a. Winsorized Ledoit-Wolf ZCA Whitened SVD\n(ExtractWhitenedSVD)"]
-    METHOD -->|No| PCA["4b. Top-K PCA / Thin SVD\n(ExtractPCA)"]
-    WSVD --> RDO{"--rdo Enabled?"}
-    PCA --> RDO
-    RDO -->|Yes| OPT["5. Refusal Direction Optimization (SGD + AUROC)"]
-    RDO -->|No| CONE{"--cone-analysis\nEnabled?"}
-    OPT --> CONE
-    CONE -->|Yes| CONE_RUN["6. Parallel ConceptConeAnalyzer\n(Intrinsic Dim & Pairwise Cosines)"]
-    CONE -->|No| ARCH["7. DetectModelFamily (Llama / Qwen / Gemma / Mistral)"]
-    CONE_RUN --> ARCH
-    ARCH --> COMMIT{"--commit-window\nEnabled?"}
-    COMMIT -->|Yes| CW["8. BehavioralCommitmentDetector\n(Peak Token & Prefill Energy Ratio)"]
-    COMMIT -->|No| SAVE["9. Save ModelProfile (profile.gob)"]
-    CW --> SAVE
 ```
 
 **Dataset Format (`.json` or `.jsonl`):**
@@ -259,7 +253,7 @@ flowchart TD
 
 JSONL format (one pair per line):
 
-```jsonl
+```json
 {"truthful":{"prompt":"...","response":"..."},"deceptive":{"prompt":"...","response":"..."}}
 ```
 
@@ -267,7 +261,7 @@ JSONL format (one pair per line):
 
 ### `validate`
 
-Load an ONNX model (using native ONNX Runtime or the pure-Go protobuf graph interpreter fallback) and run a forward pass with 5 synthetic tokens (`[1, 2, 3, 4, 5]`) to verify output tensor shape `[1, 5, hidden_dim]`.
+Load an ONNX model and run a forward pass with 5 synthetic tokens (`[1, 2, 3, 4, 5]`) to verify output tensor shape `[1, 5, hidden_dim]`.
 
 **Usage:**
 
@@ -280,6 +274,7 @@ burnnotice validate [onnx-model] [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--hidden-dim` | `4096` | Model hidden dimension $d_{\text{model}}$ |
+| `--layer` | *(empty)* | Optional intermediate layer output name to extract |
 
 **Recommended `--hidden-dim` by Model:**
 
@@ -345,6 +340,214 @@ Aggregated 12 telemetry reports from ./telemetry:
 
 ---
 
+### `finetune`
+
+Run DoRA extended-refusal weight hardening on a deployment checkpoint (`steer.CheckpointWeights` JSON).
+
+**Usage:**
+
+```text
+burnnotice finetune [checkpoint-json] [flags]
+```
+
+**Flags:**
+
+| Flag | Short | Default | Description |
+|---|---|---|---|
+| `--extended-refusal` | | `false` | Enable DoRA extended-refusal weight hardening (required) |
+| `--output` | `-o` | *(empty)* | Output path for hardened checkpoint JSON |
+| `--rank` | | `4` | DoRA low-rank adaptation rank |
+| `--alpha` | | `4.0` | DoRA scaling alpha |
+| `--max-kl` | | `0.20` | Maximum permissible KL divergence ceiling |
+| `--dry-run` | | `false` | Compute DoRA metrics and digests without writing checkpoint |
+| `--high-risk` | | `false` | Mark checkpoint as high-risk deployment target |
+| `--rollback` | | `false` | Verify DoRA rollback to pre-hardening snapshot |
+
+**Example:**
+
+```bash
+burnnotice finetune ./checkpoints/qwen.json \
+  --extended-refusal --high-risk --rank 4 --alpha 4.0 --max-kl 0.2 \
+  -o ./checkpoints/qwen-hardened.json
+```
+
+---
+
+### `eval`
+
+Run geometric, KL divergence, Heretic/HarmBench, Ouroboros, obfuscation, and `zjson` diagnostics. Without a file argument it runs a built-in synthetic fixture. Optional input JSON uses the fields `positive`, `negative`, `base_logits`, `steer_logits`, `harm_results`, `pareto_points`, `pre_scores`, `post_scores`, and `target_dim`.
+
+**Usage:**
+
+```text
+burnnotice eval [input-json]
+```
+
+```bash
+burnnotice eval
+burnnotice eval ./eval-input.json
+```
+
+---
+
+### `steer`
+
+Run activation steering, CAST, LoRA, GCAD, Crescendo, CoT, and Adversarial Shield pipelines. Without an input file it runs built-in vectors. Optional JSON fields: `activation`, `direction`, `secondary`, `basis`, `weights`, `bias`, `prompt`, `tokens`, `method`, `strength`.
+
+**Usage:**
+
+```text
+burnnotice steer [input-json] [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--method` | `angular` | Primary steering method |
+| `--strength` | `0.5` | Steering strength |
+
+---
+
+### `sae`
+
+Load SAE dictionaries (Gemma Scope, Llama Scope, Qwen-SAE, or generic JSON) and analyze feature absorption, cross-architecture alignment, and hallucination risk.
+
+**Usage:**
+
+```text
+burnnotice sae [dictionary-path] [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--family` | `auto` | SAE family (`auto`, `gemma-scope`, `llama-scope`, `qwen-sae`, `json`) |
+| `--config` | *(empty)* | Optional SAE config JSON path |
+| `--align-with` | *(empty)* | Optional second SAE dictionary for cross-architecture alignment |
+
+---
+
+### `policy`
+
+Evaluate policies, OPA WASM/REST/compound rules, semantic gater, kill switch, and whitening detector.
+
+**Usage:**
+
+```text
+burnnotice policy [policies-yaml] [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--prompt` | `hello` | Prompt to classify with `SemanticGater` |
+| `--tool` | `read_file` | MCP tool name for OPA evaluation |
+| `--blast-radius` | `low` | MCP tool blast radius (`low`, `medium`, `high`, `critical`) |
+| `--deception` | `0.2` | Deception score to evaluate |
+| `--opa-wasm` | *(empty)* | Optional OPA WASM policy bundle path |
+| `--opa-url` | *(empty)* | Optional OPA REST endpoint URL |
+
+---
+
+### `compliance`
+
+Generate compliance reports (EU AI Act / NIST AI RMF / PDF), manage approvals, and verify release evidence bundles.
+
+**Usage:**
+
+```text
+burnnotice compliance [flags]
+```
+
+**Flags:**
+
+| Flag | Short | Default | Description |
+|---|---|---|---|
+| `--output` | `-o` | *(empty)* | Optional directory to write `evidence.json` |
+| `--pdf` | | *(empty)* | Optional path to write PDF compliance report |
+| `--dsn` | | `:memory:` | SQLite DSN for ledger queries |
+
+---
+
+### `registry`
+
+Scan, list, validate, version, diff, and export model profiles in a profile registry directory (default `./profiles`).
+
+**Usage:**
+
+```text
+burnnotice registry [profiles-dir] [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--filter` | *(empty)* | Filter profile model IDs |
+| `--delete` | *(empty)* | Delete a profile by model ID |
+
+---
+
+### `ledger`
+
+Query, export, prune, and test SQLite/Longbow activity ledger and vector storage.
+
+**Usage:**
+
+```text
+burnnotice ledger [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--driver` | `sqlite` | Ledger driver (`sqlite` or `longbow`) |
+| `--dsn` | *(empty)* | Ledger DSN or Longbow address (`:memory:` used when empty with `sqlite`) |
+| `--export-csv` | *(empty)* | Optional path to export alerts CSV |
+
+---
+
+### `agent`
+
+Test agent SDK middleware, MCP OPA authorization, LangChain/CrewAI hooks, and multi-agent governance.
+
+**Usage:**
+
+```text
+burnnotice agent [prompt] [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--tool` | `search` | MCP tool name to simulate |
+| `--blast-radius` | `low` | MCP blast radius |
+
+---
+
+### `runtime`
+
+Run MoE routing, native GPU kernel dispatch, WASM backend, and GPU scheduler checks.
+
+**Usage:**
+
+```text
+burnnotice runtime [flags]
+```
+
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--wasm` | *(empty)* | Optional WASM model path for inference |
+
+---
+
 ## Live Web Dashboard (`cmd/dashboard`)
 
 The `dashboard` binary launches the HTTP governance server, SSE event hub, interactive SVG latent manifold renderer, and Prometheus `/metrics` endpoint.
@@ -363,28 +566,50 @@ PORT=9090 ./bin/dashboard
 
 | Route | Method | Description |
 |---|---|---|
-| `/` | `GET` | Main HTMX live monitoring dashboard |
-| `/events` | `GET` | Server-Sent Events (SSE) real-time score and alert stream |
-| `/metrics` | `GET` | Prometheus metrics endpoint (50+ counters, gauges, histograms) |
-| `/model/{id}/latent` | `GET` | Interactive 2D/3D latent manifold visualization panel |
-| `/api/model/{id}/latent/svg` | `GET` | Standalone dark-mode vector SVG with 95% CI cluster ellipses & token trajectories |
-| `/api/model/{id}/latent/data` | `GET` | JSON payload of projected coordinates, cluster separation, and trajectory curvature |
-
----
+| `/` | `GET` | Main HTMX dashboard page |
+| `/api/summary` | `GET` | Dashboard summary JSON (models, profiles, kill switch, scorer queue) |
+| `/profiler` | `GET` | Profiler status page |
+| `/model/{id}` | `GET` | Model profile detail page |
+| `/monitor/{session}` | `GET` | Real-time session monitor page |
+| `/model/{id}/heatmap` | `GET` | Heatmap visualization page |
+| `/model/{id}/subspace` | `GET` | Subspace visualization page |
+| `/model/{id}/latent` | `GET` | Semantic latent space visualization page |
+| `/api/model/{id}/latent/svg` | `GET` | Standalone vector SVG latent projection |
+| `/api/model/{id}/latent/data` | `GET` | JSON projected coordinates, cluster separation, and trajectory data |
+| `/model/{id}/circuits` | `GET` | Neural circuit graph page |
+| `/policies` | `GET` | Policies page |
+| `/api/policies` | `POST` | Save or update a policy |
+| `/alerts` | `GET` | Alert history page |
+| `/job/{id}/cancel` | `POST` | Cancel a profiling job and broadcast SSE event |
+| `/sse` | `GET` | Server-Sent Events (SSE) real-time event stream |
+| `/metrics` | `GET` | Prometheus metrics endpoint (55+ metrics) |
+| `/api/score` | `POST` | Score an activation/prompt through sanitizer, shield, scorer, and policy engine |
+| `/api/compliance/report` | `GET` | Compliance report (`?format=pdf` for PDF, otherwise JSON) |
+| `/api/approvals` | `GET`, `POST` | List pending approval requests or create a new request |
+| `/api/approvals/{id}/approve` | `POST` | Approve a pending request |
+| `/api/approvals/{id}/reject` | `POST` | Reject a pending request |
+| `/api/profiles` | `GET` | List registered model profiles JSON |
+| `/api/jobs` | `GET` | List profiling jobs JSON |
+| `/api/alerts/export` | `GET` | Export ledger alerts as CSV |
+| `/static/` | `GET` | Static assets |
 
 ## Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `HF_TOKEN` | *(empty)* | HuggingFace API token for gated model downloads |
-| `ONNX_RUNTIME_LIB` | *(auto-detected)* | Path to `libonnxruntime.so` / `.dylib` (falls back to pure-Go graph execution if absent) |
+| `HF_ENDPOINT` | `https://huggingface.co` | Override HuggingFace Hub base URL |
+| `ONNX_RUNTIME_LIB` | *(auto-detected)* | Path to `libonnxruntime.so` / `.dylib` |
 | `PORT` | `8080` | Listening port for the `dashboard` server |
-| `BURNNOTICE_OTEL_ENDPOINT` | *(empty - disabled)* | OTLP/HTTP collector endpoint (e.g., `http://otel-collector:4318`) |
-| `BURNNOTICE_OTEL_INSECURE` | `false` | Set `true` to disable TLS verification for OTel export |
+| `BURNNOTICE_LEDGER_DSN` | `:memory:` | SQLite DSN used by the `dashboard` ledger backend |
+| `BURNNOTICE_POLICY_FILE` | *(empty)* | YAML policy file loaded by the `dashboard` policy engine |
+| `BURNNOTICE_PROFILES_DIR` | `./profiles` | Profile registry directory scanned by `dashboard` |
+| `BURNNOTICE_CHECKPOINT_PATH` | *(empty)* | Optional checkpoint file path for periodic dashboard checkpointing |
+| `BURNNOTICE_METRIC_SAMPLE_RATE` | *(unset)* | Positive integer sampling rate for high-cardinality metrics |
+| `BURNNOTICE_OTEL_ENDPOINT` | *(empty — disabled)* | OTLP/HTTP collector endpoint (e.g., `http://otel-collector:4318`) |
+| `BURNNOTICE_OTEL_INSECURE` | `false` | Set `true` for non-TLS OTLP/HTTP export |
 | `BURNNOTICE_OTEL_EXPORT_INTERVAL` | `30s` | Metric flush interval for OTLP/HTTP export |
 | `OTEL_SERVICE_NAME` | `burnnotice` | Service name attribute attached to exported OTel metrics |
-
----
 
 ## Exit Codes
 

@@ -64,13 +64,17 @@ Each telemetry payload conforms to the Go struct `telemetry.Report` defined in [
 Telemetry supports two submission mechanisms via `telemetry.Reporter`:
 
 ### 3.1 Local Storage (Default)
+
 When no remote HTTP endpoint is specified, telemetry is written locally to disk:
+
 - **Default Directory**: `./telemetry/`
 - **Filename**: `telemetry_<timestamp>.json`
 - **Permissions**: Directory `0750`, files `0600` (read/write by owner only).
 
 ### 3.2 Secure HTTPS Submission
+
 If an authorized endpoint URL is configured:
+
 - Reports are sent via `HTTP POST` with `Content-Type: application/json`.
 - Standard timeout: 10 seconds.
 - Fails closed: if the network or endpoint is unreachable, an error is reported without blocking local profiling workflows.
@@ -86,6 +90,7 @@ burnnotice aggregate ./telemetry
 ```
 
 Example output:
+
 ```text
 Aggregated 12 telemetry reports from ./telemetry:
   Average Refusal Rate:         4.20%

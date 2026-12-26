@@ -209,7 +209,7 @@ export OTEL_SERVICE_NAME=burnnotice-prod
 
 The exported resource is tagged with:
 
-```
+```text
 service.name = "burnnotice" (or $OTEL_SERVICE_NAME)
 ```
 

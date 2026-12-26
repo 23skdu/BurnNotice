@@ -62,7 +62,7 @@ COLOR_YELLOW    := \033[33m
         security sec-gosec sec-vulncheck sec-audit \
         profile profile-cpu profile-mem \
         accuracy-gate oracle-gate quality-gate release-evidence \
-        bench-regression coverage-baseline coverage-trend lean-build lean-verify ci-local \
+        bench-regression coverage-baseline coverage-trend lean-build lean-verify ci-local lint-docs \
         vet-cross-platform \
         verify pre-commit makehooks install-hooks install-commit-hook
 
@@ -172,6 +172,13 @@ lint: ## Run golangci-lint
 
 lint-full: fmt-check vet lint ## Run formatting, vet, and golangci-lint
 	@echo -e "$(COLOR_GREEN)Full lint pass complete.$(COLOR_RESET)"
+
+lint-docs: ## Run markdownlint on README, CHANGELOG, and docs/*.md
+	@if command -v markdownlint >/dev/null 2>&1; then \
+		markdownlint --config .markdownlint.jsonc README.md CHANGELOG.md docs/*.md; \
+	else \
+		echo "markdownlint not installed; skipping"; \
+	fi
 
 staticcheck: ## Run staticcheck via golangci-lint
 	@if command -v golangci-lint >/dev/null 2>&1; then \

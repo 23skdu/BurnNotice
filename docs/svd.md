@@ -4,7 +4,7 @@
 > **Last Updated**: 2026-11-05
 > **Version**: 0.8
 
-BurnNotice implements a robust method for extracting deception and behavioral directions using **Whitened Singular Value Decomposition (SVD)**. This method identifies the most significant directions of variance distinguishing positive (e.g., truthful) from negative (e.g., deceptive) activations. 
+BurnNotice implements a robust method for extracting deception and behavioral directions using **Whitened Singular Value Decomposition (SVD)**. This method identifies the most significant directions of variance distinguishing positive (e.g., truthful) from negative (e.g., deceptive) activations.
 
 Standard Difference-in-Means (DIM) or raw SVD can sometimes be dominated by high-variance components of the residual stream that are not necessarily semantic. By applying a whitening transformation first, we normalize the variance in all directions, allowing SVD to find the true underlying discriminative subspace.
 
@@ -41,7 +41,7 @@ BurnNotice uses the **Ledoit-Wolf Shrinkage Estimator** to regularize the covari
 
 $\Sigma_{shrink} = (1 - \alpha) S + \alpha \left( \frac{\text{Tr}(S)}{d} \right) I$
 
-Where $S$ is the empirical covariance matrix, and $\alpha \in [0, 1]$ is the shrinkage intensity. 
+Where $S$ is the empirical covariance matrix, and $\alpha \in [0, 1]$ is the shrinkage intensity.
 
 If $\alpha < 0.0$ is provided, BurnNotice dynamically calculates the optimal Ledoit-Wolf shrinkage intensity $\alpha$ that minimizes the mean squared error between the estimated and the true covariance matrix.
 

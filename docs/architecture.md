@@ -642,7 +642,8 @@ graph TD
     Gemma --> Engine
 ```
 
-#### Family-Specific Mechanics:
+#### Family-Specific Mechanics
+
 1. **Meta Llama (Llama 2, 3, 3.1, 3.2, 3.3)**:
    - Uses zero-bias pure RMSNorm.
    - Dual-phase behavioral commitment where steering applies across both prefill and early decoding tokens.
@@ -683,6 +684,7 @@ flowchart LR
 ## Declarative Policy Engine, Open Policy Agent (OPA) & Semantic Intent Gating
 
 BurnNotice separates policy enforcement into two latency tiers:
+
 1. **Per-Token / Per-Layer Hot Path (`internal/policy/engine.go`, `internal/steer/cast.go`)**: Sub-65µs, zero-allocation scalar and boolean condition tree evaluation (`greater`/`less` operators, F1-calibrated dynamic thresholds).
 2. **Control Plane & Tool/Agent Boundary (`internal/policy/opa.go`, `internal/agent/mcp.go`)**: **Open Policy Agent (OPA) Latent-Aware Authorization** (`OPAEvaluator`), which combines white-box residual activation telemetry (`OPAInput.Latent`) with structured black-box context (`OPAMCPContext` tool names/arguments/blast radius, `OPAAgentContext` sender/receiver trust tiers, `CoTPhase`, and `SemanticGater` `IntentType`).
 
@@ -715,6 +717,7 @@ flowchart LR
 ```
 
 `OPAEvaluator` supports three execution backends with zero external Go dependencies:
+
 - **In-Process OPA-WASM (`OPAConfig.WASMPath` / `WASMBytes`)**: Executes Rego policies compiled via `opa build -t wasm` inside a memory-capped `wazero` WebAssembly sandbox and records the SHA-256 `BundleDigest` on every `OPADecision`.
 - **Remote OPA HTTP Sidecar (`OPAConfig.Endpoint`)**: Queries an external OPA daemon (`POST /v1/data/...`) with configurable timeouts and fail-closed/fail-open semantics.
 - **Compound Declarative Rules (`OPAConfig.Rules`)**: Evaluates multi-predicate `OPARule` definitions combining `Tools`, `BlastRadii`, `CoTPhases`, `ExcludeIntents`, `FromTiers`, `ToTiers`, `MinScores`, and `MaxScores`.
@@ -812,7 +815,3 @@ See `docs/formalproof.md` for the complete theorem inventory and build instructi
 | **Latency Impact** | $18$–$62\,\mu\text{s}$ (Go/VRAM kernels) | Low (~$10$–$20\,\text{ms}$) | Moderate (Dialogue parsing) | Moderate (Scanner-dependent) | High (Full secondary LLM pass) |
 | **Mitigation Action** | Norm-Preserving Subspace Steering (MPOA / CAST / GCAD) | Block / Redact | Reroute / Canned Response | Redact / Block | Binary Flag (`safe` / `unsafe`) |
 | **Applicable Models** | Open-Weights Only (Llama, Qwen, Gemma, Mistral, MoE) | Any (Closed or Open APIs) | Any (Closed or Open APIs) | Any (Closed or Open APIs) | Any (Analyzes plain text) |
-
-
-
-

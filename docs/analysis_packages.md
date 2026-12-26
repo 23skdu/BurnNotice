@@ -210,6 +210,7 @@ graph LR
 ```
 
 The `DecisionLayer` algorithm:
+
 1. Computes the mean of all layer directions (normalized).
 2. Scans from layer 0 upward.
 3. Returns the first layer where cosine similarity to the mean exceeds `threshold`.
@@ -370,6 +371,7 @@ graph TD
 ```
 
 The typical workflow:
+
 1. Run `burnnotice profile` to extract per-layer directions.
 2. Load the saved profile and feed direction vectors into the analysis types.
 3. Use `AlignmentImprintDetector` to understand the model's training.

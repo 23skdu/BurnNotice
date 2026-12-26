@@ -20,7 +20,7 @@ flowchart LR
     subgraph Dynamic["Unit, Race & Fuzz Matrix"]
         UNIT["Unit Suite\n(>=90% internal, >=85% cmd)"]
         RACE["Concurrent Race Detector\n(go test -race ./...)"]
-        FUZZ["97 Native Fuzz Targets\n(34 Packages)"]
+        FUZZ["97 Native Fuzz Targets\n(33 Packages)"]
     end
 
     subgraph Invariants["Mathematical & Release Gates"]
@@ -33,7 +33,9 @@ flowchart LR
 ```
 
 ### Programmatically Generated Mock Objects
+
 To allow fully offline and lightweight testing without massive model files, the test suite generates minimal, mathematically valid mock inputs:
+
 1. **Dynamic ONNX Models**: Built programmatically using `google.golang.org/protobuf` and `onnxpb`, with both native ORT execution and a pure-Go ONNX protobuf graph interpreter fallback (`internal/engine/onnx.go`).
 2. **NumPy v1/v2 NPY Arrays**: Generates raw byte buffers with Python-style dictionary descriptors (`shape`, `descr`, `fortran_order`) to validate the SAE parser.
 3. **NPZ Zip Archives**: Packages mock `.npy` files inside a zip writer to test `LoadGemmaScope` without external binary assets.
@@ -76,39 +78,45 @@ All core packages meet or exceed the 90% statement coverage target:
 
 ---
 
-## 3. Fuzz Testing (92 Targets Across 34 Packages)
+## 3. Fuzz Testing (97 Targets Across 33 Packages)
 
-Every package in `internal/` and `cmd/` includes native Go `Fuzz*` targets runnable via `make test-fuzz`:
+Every package in `internal/` and `cmd/` (excluding generated protobuf/template-only packages) includes native Go `Fuzz*` targets runnable via `make test-fuzz`:
 
 | Package | Fuzz Targets |
 |---|---|
 | `cmd/burnnotice` | `FuzzParseModelSize` |
 | `cmd/dashboard` | `FuzzDashboardHandler` |
 | `internal/agent` | `FuzzMiddlewareInterceptAndBlock`, `FuzzMultiAgentGovernor` |
-| `internal/analysis` | `FuzzProjectLatentSpace`, `FuzzConceptConeAnalyzer`, `FuzzKL`, `FuzzCKA`, `FuzzAlignmentImprintDetector` |
-| `internal/converter` | `FuzzParseSafetensors`, `FuzzGetTensorElementSize`, `FuzzTensorElementCount`, `FuzzParseHeader`, `FuzzFindSafetensorsFiles`, `FuzzReadUint64LE`, `FuzzONNXConverter` |
-| `internal/engine` | `FuzzMoEDetectRouting` |
-| `internal/extract` | `FuzzExtractDIM`, `FuzzNormalize`, `FuzzSigmoid`, `FuzzDot`, `FuzzExtractWhitenedSVD` |
-| `internal/hallucination` | `FuzzComputeEnergy`, `FuzzRiskScoreAndThreshold`, `FuzzDetectSpikeRollingWindow` |
-| `internal/ledger` | `FuzzSerializeDeserializeAlert`, `FuzzLongbowBackendQuery` |
-| `internal/longbow` | `FuzzSerializeDeserializeFloats`, `FuzzFallbackSearchAndMath` |
-| `internal/math` | `FuzzCovariance`, `FuzzShrinkageCovariance`, `FuzzWinsorize`, `FuzzWinsorizeInPlace`, `FuzzIsStable`, `FuzzClampToFloat64`, `FuzzWhiteningMatrix`, `FuzzApplyWhitening` |
+| `internal/analysis` | `FuzzAlignmentImprintDetector`, `FuzzCKA`, `FuzzConceptConeAnalyzer`, `FuzzKL`, `FuzzProjectLatentSpace` |
+| `internal/checkpoint` | `FuzzCheckpointLoadMissing`, `FuzzCheckpointManager`, `FuzzCheckpointSaveLoad` |
+| `internal/compliance` | `FuzzApprovalWorkflow`, `FuzzCapabilityEvaluator` |
+| `internal/converter` | `FuzzFindSafetensorsFiles`, `FuzzGetTensorElementSize`, `FuzzONNXConverter`, `FuzzParseHeader`, `FuzzParseSafetensors`, `FuzzReadUint64LE`, `FuzzTensorElementCount` |
+| `internal/datasets` | `FuzzLoaderLoadJSON`, `FuzzLoaderLoadJSONL`, `FuzzLoaderValidate` |
+| `internal/downloader` | `FuzzDownloadFile`, `FuzzDownloaderDownload`, `FuzzShouldDownload` |
+| `internal/engine` | `FuzzExpertActivation`, `FuzzMoEDetectRouting`, `FuzzMoEDetectRoutingFromLogits`, `FuzzValidateTensorElements` |
+| `internal/engine/native` | `FuzzGPUEngineCosineSimilarity`, `FuzzGPUEngineDynamicRotation`, `FuzzGPUEngineEdgeCases` |
+| `internal/extract` | `FuzzExtractDIM`, `FuzzExtractWhitenedSVD`, `FuzzNorm`, `FuzzNormalize`, `FuzzSigmoid` |
+| `internal/hallucination` | `FuzzComputeEnergy`, `FuzzDetectSpikeRollingWindow`, `FuzzRiskScoreAndThreshold` |
+| `internal/ledger` | `FuzzLongbowBackendQuery`, `FuzzSerializeDeserializeAlert` |
+| `internal/longbow` | `FuzzFallbackSearchAndMath`, `FuzzSerializeDeserializeFloats` |
+| `internal/math` | `FuzzApplyWhitening`, `FuzzClampToFloat64`, `FuzzCovariance`, `FuzzIsStable`, `FuzzShrinkageCovariance`, `FuzzWhiteningMatrix`, `FuzzWinsorize`, `FuzzWinsorizeInPlace` |
 | `internal/memory` | `FuzzPoolGetPut` |
 | `internal/metrics` | `FuzzAdaptiveSampler`, `FuzzAdaptiveSamplerSetRate`, `FuzzDefaultSampler`, `FuzzMetricsHandler`, `FuzzOTelConfigFromEnv` |
 | `internal/onnxpb` | `FuzzModelProtoUnmarshal` |
-| `internal/policy` | `FuzzSemanticGater_ClassifyPrompt`, `FuzzOPAEvaluator` |
+| `internal/policy` | `FuzzOPAEvaluator`, `FuzzSemanticGater_ClassifyPrompt` |
+| `internal/policydetect` | `FuzzWhiteningDetect`, `FuzzWhiteningTrain` |
 | `internal/profile` | `FuzzDetectModelFamilyAndPrompt`, `FuzzImportProfileAndDrift` |
-| `internal/profiler` | `FuzzProgressiveProfiler`, `FuzzDistributedProfiler` |
+| `internal/profiler` | `FuzzDistributedProfiler`, `FuzzProgressiveProfiler` |
 | `internal/registry` | `FuzzRegistryAddListFilter` |
-| `internal/sae` | `FuzzSAEEncodeDecodeTopK`, `FuzzNpyHeaderParser` |
+| `internal/sae` | `FuzzNpyHeaderParser`, `FuzzSAEEncodeDecodeTopK`, `FuzzSAEFeatureAbsorptionAndAlignment` |
 | `internal/scheduler` | `FuzzSchedulerSubmitAndPreempt` |
 | `internal/scoring` | `FuzzScorer_Score`, `FuzzScorer_Subspace` |
-| `internal/steer` | `FuzzActAdd`, `FuzzAngular`, `FuzzAblate`, `FuzzDispatcher` |
+| `internal/steer` | `FuzzAblate`, `FuzzActAdd`, `FuzzAngular`, `FuzzCrescendoReAnchoring`, `FuzzDispatcher`, `FuzzDoRAExtendedRefusal` |
 | `internal/telemetry` | `FuzzTelemetryAggregateAndSubmit` |
-| `internal/tokenizer` | `FuzzWordHashTokenizer`, `FuzzByteTokenizer` |
-| `internal/wasm` | `FuzzEncodeDecodeF32` |
-| `internal/web` | `FuzzHandlersAndSSE` |
-| `internal/zjson` | `FuzzUnmarshal`, `FuzzMarshal`, `FuzzParse`, `FuzzTokenizer`, `FuzzUnescape`, `FuzzDecodeStream`, `FuzzGetBytes`, `FuzzAppendJSON` |
+| `internal/tokenizer` | `FuzzByteTokenizer`, `FuzzWordHashTokenizer` |
+| `internal/wasm` | `FuzzEncodeDecodeF32`, `FuzzWASMBackendForward` |
+| `internal/web` | `FuzzHandlersAndSSE`, `FuzzSSEHubBroadcastExtra` |
+| `internal/zjson` | `FuzzAppendJSON`, `FuzzDecodeStream`, `FuzzGetBytes`, `FuzzMarshal`, `FuzzParse`, `FuzzTokenizer`, `FuzzUnescape`, `FuzzUnmarshal` |
 
 ---
 
@@ -134,12 +142,12 @@ make release-evidence
 ## 5. Static Analysis & Security Auditing
 
 BurnNotice enforces zero lint and security findings across the entire repository:
+
 - `make fmt-check` (`gofmt -l .`)
 - `make vet` & `make vet-cross-platform`
 - `make lint` (`golangci-lint run ./...` -> **0 issues**)
 - `make sec-gosec` (`gosec ./...` -> **0 issues**)
 - `make sec-vulncheck` (`govulncheck ./...` -> **0 vulnerabilities**)
-
 
 ---
 

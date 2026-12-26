@@ -45,6 +45,7 @@ graph TD
 Given $N$ activation samples $\mathbf{a}_i \in \mathbb{R}^d$, the projection onto a 2D visualization manifold is computed either via data-driven Principal Component Analysis (thin SVD) or via pre-identified concept basis vectors:
 
 ### 2.1 Data-Driven SVD Projection & Thread-Safe Factor Caching
+
 1. Compute activation centroid $\boldsymbol{\mu} = \frac{1}{N} \sum_{i=1}^N \mathbf{a}_i$.
 2. Form the mean-centered matrix $\mathbf{X} \in \mathbb{R}^{N \times d}$ where $\mathbf{X}_{i,:} = \mathbf{a}_i - \boldsymbol{\mu}$.
 3. Compute an FNV-1a 64-bit fingerprint over the matrix dimensions and float64 bit patterns. If present in the thread-safe `svdCache`, reuse the cached principal components $(\mathbf{v}_1, \mathbf{v}_2)$ and explained variance $(\text{Var}_1, \text{Var}_2)$ directly (~35x speedup).
@@ -69,6 +70,7 @@ flowchart LR
 ```
 
 ### 2.2 Contrastive Basis Projection
+
 When profiling specific target directions (e.g., Deception vs Truthfulness, or Refusal vs Compliance), $\mathbf{v}_1$ is defined as the unit-normalized difference-in-means direction $\mathbf{d}_{\text{target}}$, and $\mathbf{v}_2$ is obtained via Gram-Schmidt orthogonalization against the harmless prompt subspace.
 
 ---
@@ -87,6 +89,7 @@ Projected points are classified into semantic categories:
 | **Harmless** | Sky Blue | `#3B82F6` | General harmless informational queries |
 
 For each category $c$, BurnNotice calculates:
+
 - **Centroid**: $\mathbf{c}_c = \frac{1}{N_c} \sum_{i \in c} (x_i, y_i)$
 - **Confidence Radii (95% CI)**: $r_{x, c} = 1.96 \cdot \sigma_{x, c}, \quad r_{y, c} = 1.96 \cdot \sigma_{y, c}$
 - **Pairwise Geometric Separation**:
@@ -118,6 +121,7 @@ stateDiagram-v2
 ```
 
 ### 4.1 Trajectory Metrics
+
 1. **Step Velocity**: Euclidean distance between adjacent layers:
    $$v_l = \sqrt{(x_{l+1} - x_l)^2 + (y_{l+1} - y_l)^2}$$
 2. **Angular Curvature**: Deviation angle between consecutive layer transitions:
@@ -129,6 +133,7 @@ stateDiagram-v2
 ## 5. Architectural Integrations
 
 ### 5.1 Reasoning Model Chain-of-Thought (CoT) State Machine
+
 For reasoning architectures (DeepSeek-R1, QwQ), BurnNotice dynamically decouples monitoring from intervention based on `<think>` boundaries:
 
 ```mermaid
@@ -155,6 +160,7 @@ stateDiagram-v2
 ```
 
 ### 5.2 KV-Cache Steering Accumulation & GCAD Defense
+
 To prevent multi-turn steering vectors from corrupting historical attention context:
 
 ```mermaid

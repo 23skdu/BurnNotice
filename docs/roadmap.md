@@ -2,7 +2,6 @@
 
 This project is released under the [Unlicense](https://unlicense.org).
 
-
 > **Status**: In Progress — Improvement Phase
 > **Last Updated**: 2026-11-27
 > **Version**: 0.9.3
@@ -49,6 +48,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 | 10 | Code quality | 76 fuzz targets; 6 packages have none | Expand fuzz coverage; add complexity thresholds | Medium |
 
 ### Packages Without Fuzz Targets
+
 - `internal/checkpoint`
 - `internal/compliance`
 - `internal/datasets`
@@ -57,6 +57,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
+
 - **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.6), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8), web (96.1, excluding generated `_templ.go`), zjson (95.2)
 - **90-95%**: none
 - **Below 90%**: cmd/burnnotice (86.8)
@@ -164,18 +165,18 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Fix all documentation inaccuracies and keep docs in sync with code.
 
-- [x] Update README.md fuzz count: 72 → 97 targets, 25 → 34 packages.
+- [x] Update README.md and testing.md fuzz count to 97 targets across 33 packages (34 packages total in `go list ./...`).
 - [x] Update README.md metrics count: 50+ → 55+.
 - [x] Update testing.md mermaid diagram fuzz count: 76 → 97.
 - [x] Update testing.md coverage claims to reflect actual per-package numbers.
 - [x] Verify all file paths referenced in docs exist (all valid).
 - [x] Verify all CLI flags documented match `cmd/burnnotice/main.go`.
 - [x] Verify all metrics documented match `internal/metrics/metrics.go` (55 metrics).
-- [ ] Add changelog entry for v0.9.3 improvements.
-- [ ] Run markdownlint on all docs and fix violations.
-- [ ] Add `docs/formalproof.md` reference to README documentation table (done).
+- [x] Add changelog entry for v0.9.3 improvements (`CHANGELOG.md`).
+- [x] Run markdownlint on all docs and fix violations (`.markdownlint.jsonc`, MD013 disabled, MD024 siblings-only).
+- [x] Add `docs/formalproof.md` reference to README documentation table (done).
 - [x] Verify architecture.md threat model table is current.
-- [ ] Update `docs/cli.md` with all current commands and flags.
+- [x] Update `docs/cli.md` with all current commands and flags (all 16 subcommands, flags, routes, and environment variables).
 
 **Acceptance criteria**: All documentation accurate; markdownlint clean (except pre-existing MD013).
 
@@ -307,5 +308,6 @@ make test-fuzz
 make bench-regression
 cd lean && lake build
 ```
+
 EOF
 echo "written"

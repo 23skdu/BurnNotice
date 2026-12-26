@@ -8,7 +8,7 @@ BurnNotice's safety guarantees rest on mathematical invariants: cosine similarit
 
 ## Project Structure
 
-```
+```text
 lean/
 ├── lean-toolchain          # Lean 4 v4.15.0
 ├── lakefile.lean           # Lake build configuration
@@ -82,6 +82,7 @@ cd lean && lake build
 ## Roadmap
 
 See `docs/roadmap.md` Step 7 for remaining subtasks:
+
 - Complete `sorry` placeholders in `KL.lean` and `DoRA.lean`
 - Add proofs for CKA, Procrustes, GCAD decay, biprojection idempotence, covariance PSD
 - Add CI step (`lake build`) that fails on proof errors
