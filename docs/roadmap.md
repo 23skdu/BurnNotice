@@ -57,8 +57,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), hallucination (100), ledger (96.0), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
-- **90-95%**: agent (91.8), extract (92.3), longbow (91.8), policy (92.4), profiler (90.4), web (90.0), zjson (90.0)
+- **95%+**: analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), hallucination (100), ledger (96.0), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
+- **90-95%**: agent (91.8), extract (92.3), longbow (91.8), policy (92.4), web (90.0), zjson (90.0)
 - **Below 90%**: cmd/burnnotice (86.8)
 
 ---
@@ -105,7 +105,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `cmd/dashboard` (94.9% → 100%): cover OTel/ledger init warnings, kill-switch broadcast, profiler worker callback, default port resolution.
 - [x] `internal/compliance` (94.0% → 100%): cover alert classification, ledger errors, benchmark/bundle validation and digest failures.
 - [x] `internal/downloader` (91.0% → 100%): cover request construction, transport errors, token header, destination open failure, and glob patterns.
-- [ ] `internal/profiler` (90.4%): cover manager with zero workers, job cancellation races, oversight profiling failures.
+- [x] `internal/profiler` (90.4% → 100%): cover distributed count accessors, progressive early-exit, helper boundary cases, and layer-group validation errors.
 - [ ] `internal/web` (91.7%): cover remaining handler error paths, SSE client disconnect, SVG generation failures.
 - [ ] `internal/zjson` (90.0%): cover token parser with malformed input, encode error paths, buffer pool exhaustion.
 - [ ] `cmd/burnnotice` (85.8%): cover CLI command error branches, flag validation, rollback paths.
