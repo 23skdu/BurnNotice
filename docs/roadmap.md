@@ -57,9 +57,9 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: checkpoint (100), compliance (94.0), datasets, hallucination (100), ledger (96.0), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), scheduler (100), tokenizer (100), converter (96.1), registry (100)
-- **90-95%**: agent (91.8), analysis (93.1), downloader (91.0), engine (91.8), extract (92.3), longbow (91.8), policy (90.1), profiler (90.4), sae (92.4), scoring (92.8), steer (93.9), telemetry (94.4), wasm (92.1), web (91.7), zjson (90.0)
-- **Below 90%**: cmd/burnnotice (85.8%)
+- **95%+**: analysis (95.6), checkpoint (100), converter (96.1), datasets (97.6), engine (96.1), hallucination (100), ledger (96.0), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100)
+- **90-95%**: agent (91.8), cmd/dashboard (94.9), compliance (94.0), downloader (91.0), extract (92.3), longbow (91.8), policy (92.4), profiler (90.4), wasm (92.1), web (90.0), zjson (90.0)
+- **Below 90%**: cmd/burnnotice (86.8)
 
 ---
 
@@ -100,7 +100,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [ ] `internal/agent` (91.8%): cover middleware error paths, governor edge cases, MCP integration failures.
 - [ ] `internal/wasm` (92.1%): cover WASM policy evaluation with malformed bundles, OPA sidecar failures.
 - [ ] `internal/longbow` (91.8%): cover fallback mode transitions, query with empty store, search dimension mismatches.
-- [ ] `internal/policy` (90.1%): cover OPA evaluation with invalid rules, semantic gating edge cases, kill switch activation.
+- [x] `internal/policy` (90.1% → 92.4%): cover normalizeDecision and evalHTTP branches.
+- [x] `internal/telemetry` (94.4% → 100%): cover marshal, write, and read failure paths.
 - [ ] `internal/profiler` (90.4%): cover manager with zero workers, job cancellation races, oversight profiling failures.
 - [ ] `internal/web` (91.7%): cover remaining handler error paths, SSE client disconnect, SVG generation failures.
 - [ ] `internal/zjson` (90.0%): cover token parser with malformed input, encode error paths, buffer pool exhaustion.
