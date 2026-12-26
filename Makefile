@@ -67,6 +67,7 @@ COLOR_YELLOW    := \033[33m
         profile profile-cpu profile-mem \
         accuracy-gate oracle-gate quality-gate release-evidence \
         bench-regression bench-rebaseline coverage-baseline coverage-trend lean-build lean-verify ci-local lint-docs \
+        gpu-check docker-cuda docker-metal \
         vet-cross-platform \
         verify pre-commit makehooks install-hooks install-commit-hook
 
@@ -306,6 +307,22 @@ bench-regression: ## Compare benchmark medians against baseline (hard-fail on ti
 	@BENCH_RUNS=$(BENCH_RUNS) BENCH_TIME=$(BENCH_TIME) BENCH_TIMEOUT=$(BENCH_TIMEOUT) \
 		bash scripts/bench-regression.sh $(BENCH_BASELINE) $(BENCH_TOLERANCE) $(BENCH_MEM_TOLERANCE)
 	@echo -e "$(COLOR_GREEN)Benchmark regression gate passed.$(COLOR_RESET)"
+
+gpu-check: ## Verify CPU fallback GPU kernels and CUDA compilation (if nvcc present)
+	$(GO) test -race ./internal/engine/native/... ./internal/wasm/...
+	CGO_ENABLED=0 $(GO) test ./internal/engine/native/... ./internal/wasm/...
+	@if command -v nvcc >/dev/null 2>&1; then \
+		nvcc -std=c++17 -O2 -arch=sm_52 -c plugins/cuda_kernels.cu -o /tmp/burnnotice_cuda_check.o; \
+		echo "CUDA kernel compilation passed (nvcc)"; \
+	else \
+		echo "nvcc not installed; skipping local CUDA compile check"; \
+	fi
+
+docker-cuda: ## Build CUDA Docker image (includes nvcc kernel stage)
+	docker build -t burnnotice:cuda -f Dockerfile.cuda .
+
+docker-metal: ## Build macOS Mach-O artifact Docker image (Dockerfile.metal)
+	docker build -t burnnotice:metal -f Dockerfile.metal .
 
 bench-rebaseline: ## Record benchmark baseline (median of BENCH_RUNS runs) into BENCH_BASELINE
 	@echo -e "$(COLOR_CYAN)Rebaselining benchmarks to $(BENCH_BASELINE)...$(COLOR_RESET)"

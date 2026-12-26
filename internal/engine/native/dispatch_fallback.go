@@ -81,14 +81,19 @@ func (ge *GPUEngine) DynamicRotation(activation []float32, direction []float32, 
 	}
 
 	ortho := make([]float32, ge.Dimension)
-	var orthoNormSq float32
+	var orthoNormSq, actNormSq float32
 	for i := 0; i < ge.Dimension; i++ {
+		actNormSq += activation[i] * activation[i]
 		ortho[i] = activation[i] - proj*(direction[i]/dirNorm)
 		orthoNormSq += ortho[i] * ortho[i]
 	}
 	orthoNorm := float32(math.Sqrt(float64(orthoNormSq)))
-	if orthoNorm < 1e-10 {
-		orthoNorm = 1e-10
+	actNorm := float32(math.Sqrt(float64(actNormSq)))
+
+	// Mirror kernel.cpp guard for near-parallel activations with degenerate ortho basis.
+	if orthoNorm < 1e-4*actNorm || orthoNorm < 1e-10 {
+		copy(output, activation)
+		return output
 	}
 
 	cosT := float32(math.Cos(float64(theta)))

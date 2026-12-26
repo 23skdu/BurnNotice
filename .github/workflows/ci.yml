@@ -104,6 +104,141 @@ jobs:
 
           '
         if-no-files-found: warn
+  cross-platform:
+    name: Cross-Platform Vet & Compile (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux/amd64, goos: linux, goarch: amd64 }
+          - { target: linux/arm64, goos: linux, goarch: arm64 }
+          - { target: darwin/amd64, goos: darwin, goarch: amd64 }
+          - { target: darwin/arm64, goos: darwin, goarch: arm64 }
+          - { target: windows/amd64, goos: windows, goarch: amd64 }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Vet and cross-compile all package test binaries
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          go vet ./...
+          mkdir -p /tmp/testbins-${{ matrix.goos }}-${{ matrix.goarch }}
+          ext=""
+          if [ "${GOOS}" = "windows" ]; then ext=".exe"; fi
+          for pkg in $(go list ./...); do
+            out="/tmp/testbins-${{ matrix.goos }}-${{ matrix.goarch }}/$(echo "$pkg" | tr '/.' '__')${ext}"
+            go test -c -o "$out" "$pkg"
+          done
+      - name: Cross-compile WASM execution tests
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: go test -c -o /tmp/wasm-${{ matrix.goos }}-${{ matrix.goarch }}.test ./internal/wasm
+
+  cross-platform-native:
+    name: Native OS Tests & WASM (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run unit tests and WASM execution tests
+        shell: bash
+        run: |
+          go test ./...
+          go test -v ./internal/wasm/...
+          CGO_ENABLED=0 go test ./internal/engine/native/...
+      - name: Record native platform baseline
+        shell: bash
+        env:
+          BENCH_TIME: 200ms
+        run: bash scripts/record-platform-baseline.sh
+      - name: Upload native platform baseline
+        uses: actions/upload-artifact@v7
+        with:
+          name: platform-baseline-${{ runner.os }}-${{ runner.arch }}
+          path: docs/benchmarks/platforms/
+          if-no-files-found: warn
+
+  metal-build:
+    name: macOS Metal Build & Shader Compilation
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build macOS arm64 and amd64 binaries
+        run: |
+          mkdir -p dist/darwin-arm64 dist/darwin-amd64
+          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -o dist/darwin-arm64/burnnotice ./cmd/burnnotice
+          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -o dist/darwin-arm64/burnnotice-dashboard ./cmd/dashboard
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -o dist/darwin-amd64/burnnotice ./cmd/burnnotice
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -o dist/darwin-amd64/burnnotice-dashboard ./cmd/dashboard
+          file dist/darwin-arm64/burnnotice dist/darwin-amd64/burnnotice
+      - name: Compile Metal shader (xcrun metal) and ObjC++ plugin
+        run: |
+          mkdir -p build
+          xcrun -sdk macosx metal -c plugins/metal/kernels.metal -o build/kernels.air
+          xcrun -sdk macosx clang++ -std=c++17 -fobjc-arc -fsyntax-only -Iplugins/metal plugins/metal/metal_plugin.mm
+      - name: Run WASM and GPU-fallback tests on macOS
+        run: |
+          go test ./internal/wasm/... ./internal/engine/native/...
+          CGO_ENABLED=0 go test ./internal/wasm/... ./internal/engine/native/...
+      - name: Record macOS platform baseline
+        env:
+          BENCH_TIME: 200ms
+        run: bash scripts/record-platform-baseline.sh
+      - name: Upload macOS platform baseline
+        uses: actions/upload-artifact@v7
+        with:
+          name: platform-baseline-darwin-arm64
+          path: docs/benchmarks/platforms/
+          if-no-files-found: warn
+
+  cuda-check:
+    name: CUDA Kernel & Docker Image Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Compile CUDA kernels (nvcc) in CUDA devel container
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src nvidia/cuda:12.4.1-devel-ubuntu22.04 \
+            sh -c "nvcc -std=c++17 -O2 -arch=sm_52 -c plugins/cuda_kernels.cu -o /tmp/cuda_kernels.o && nvcc -std=c++17 -arch=sm_52 --ptx plugins/cuda_kernels.cu -o /tmp/cuda_kernels.ptx"
+      - name: Verify Dockerfile.cuda CUDA kernel stage
+        run: docker build --target cuda-kernels -f Dockerfile.cuda .
+      - name: Verify Dockerfile.metal Mach-O build
+        run: docker build -f Dockerfile.metal .
+      - name: Verify local GPU fallback target
+        run: make gpu-check
+
   lean-verification:
     name: Lean 4 Formal Verification
     runs-on: ubuntu-latest

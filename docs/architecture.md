@@ -798,7 +798,7 @@ Requires Lean 4 toolchain (install via [elan](https://github.com/leanprover/elan
 
 ### Known Limitations
 
-- `KL.lean` and `DoRA.lean` contain `sorry` placeholders for algebraic steps requiring measure-theoretic or linear-algebra machinery.
+- All theorems in `lean/BurnNotice/` are proved with zero `sorry` placeholders (`lake build` succeeds); proofs operate over real arithmetic and formal definitions.
 - Proofs establish properties of mathematical definitions corresponding to Go implementations; full end-to-end verification would require verified compilation.
 
 See `docs/formalproof.md` for the complete theorem inventory and build instructions.
@@ -815,3 +815,38 @@ See `docs/formalproof.md` for the complete theorem inventory and build instructi
 | **Latency Impact** | $18$–$62\,\mu\text{s}$ (Go/VRAM kernels) | Low (~$10$–$20\,\text{ms}$) | Moderate (Dialogue parsing) | Moderate (Scanner-dependent) | High (Full secondary LLM pass) |
 | **Mitigation Action** | Norm-Preserving Subspace Steering (MPOA / CAST / GCAD) | Block / Redact | Reroute / Canned Response | Redact / Block | Binary Flag (`safe` / `unsafe`) |
 | **Applicable Models** | Open-Weights Only (Llama, Qwen, Gemma, Mistral, MoE) | Any (Closed or Open APIs) | Any (Closed or Open APIs) | Any (Closed or Open APIs) | Any (Analyzes plain text) |
+
+---
+
+## GPU Platform Setup & Kernel Verification
+
+BurnNotice separates inference and steering into a native control plane (Go) and pluggable execution kernels (C++ CPU/CGO, CUDA, Metal, and pure-Go fallbacks).
+
+### Native Runtime and CPU Fallback
+
+- **C++/CGO kernels (`internal/engine/native`)**: `GPUEngine` calls `kernel.cpp` (`gpu_cosine_similarity`, `gpu_dynamic_rotation`) when built with `CGO_ENABLED=1`. Both `kernel.cpp` and `dispatch_fallback.go` guard near-parallel activations (`orthoNorm < 1e-4 * actNorm`) to avoid amplifying float32 orthogonal-basis residuals during `DynamicRotation`.
+- **Pure-Go CPU fallback (`CGO_ENABLED=0`)**: `dispatch_fallback.go` provides the identical `GPUEngine` semantics without cgo. `make gpu-check` runs kernel unit tests under both modes plus WASM execution tests and a local `nvcc` compile check when `nvcc` is installed.
+- **ONNX Runtime native library**: Set `ONNX_RUNTIME_LIB` to `libonnxruntime.so` (Linux), `libonnxruntime.dylib` (macOS), or `onnxruntime.dll` (Windows). ONNX Runtime environment initialization retries up to 3 attempts with exponential backoff; if unavailable, `NewONNXEngine` falls back to the pure-Go protobuf graph interpreter.
+
+### CUDA Setup Requirements
+
+- **Host toolkit**: NVIDIA CUDA Toolkit 12.4+ (`nvcc --version`) and a driver compatible with the toolkit's runtime (`sm_52` or newer compute capability).
+- **Kernel compilation**: Compile `plugins/cuda_kernels.cu` with `nvcc -std=c++17 -O2 -arch=sm_52 -c plugins/cuda_kernels.cu -o cuda_kernels.o` (or `--ptx` for PTX generation). CI runs this check inside `nvidia/cuda:12.4.1-devel-ubuntu22.04` via Docker so host CUDA installation is unnecessary.
+- **CUDA Docker image (`Dockerfile.cuda`)**: Includes a dedicated `cuda-kernels` stage based on `nvidia/cuda:12.4.1-devel-ubuntu22.04` that compiles `libburnnotice_cuda.a` and `cuda_kernels.ptx` with `nvcc` and ships them in `/opt/burnnotice/cuda/` in the runtime image. Build locally with `make docker-cuda` or `docker build -f Dockerfile.cuda .`.
+
+### Metal Setup Requirements (macOS)
+
+- **Host toolchain**: macOS on Apple Silicon (`darwin/arm64`, recommended for Metal) or Intel (`darwin/amd64`) with Xcode Command Line Tools (`xcode-select --install`).
+- **Shader compilation**: Compile `plugins/metal/kernels.metal` with `xcrun -sdk macosx metal -c plugins/metal/kernels.metal -o kernels.air`. The embedded runtime shader source in `plugins/metal/metal_plugin.mm` uses the same Metal Shading Language kernels and is syntax-checked in CI with `xcrun -sdk macosx clang++ -std=c++17 -fobjc-arc`.
+- **Native binaries and Docker packaging**: Run `go build ./cmd/...` natively on macOS to produce Metal-capable cgo binaries. `Dockerfile.metal` packages verified `darwin/arm64` and `darwin/amd64` Mach-O executables (`make docker-metal`); extract them via `docker create` / `docker cp`. Docker containers on macOS run inside a Linux VM and cannot directly execute Metal or Mach-O binaries — run the extracted binaries directly on macOS.
+
+### Cross-Platform Verification in CI
+
+- **Cross-compile matrix (`cross-platform` job)**: Verifies `go vet` and compiles every package's test binary for all five targets (`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`).
+- **Native execution matrix (`cross-platform-native` job)**: Runs unit tests and WASM execution tests (`internal/wasm`) natively on Linux (`ubuntu-latest`), macOS (`macos-latest`), and Windows (`windows-latest`), and records per-platform benchmark baselines into `docs/benchmarks/platforms/<GOOS>-<GOARCH>.txt`.
+- **Platform baselines**: Committed baseline files live in `docs/benchmarks/platforms/`. Record a new native baseline with `bash scripts/record-platform-baseline.sh`.
+
+### GPU Memory Metrics
+
+- `burnnotice_gpu_memory_used_bytes` (GaugeVec, label `device`) reports allocated GPU memory tracked by the scheduler.
+- `burnnotice_scheduler_available_memory_bytes` (Gauge) reports remaining schedulable GPU memory; both update on job schedule, completion, and preemption (`internal/scheduler`).

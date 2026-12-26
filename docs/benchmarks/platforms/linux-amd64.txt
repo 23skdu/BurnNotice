@@ -1,0 +1,32 @@
+# BurnNotice performance baseline
+# Generated: 2026-12-26T23:36:39Z
+# Go: go version go1.27.5 linux/amd64
+# CPU: 12th Gen Intel(R) Core(TM) i7-12650H
+# Commit: 6f49287
+# Benchtime: 500ms (median of 3 runs)
+
+BenchmarkAblate-16                                11386 ns/op  32768 B/op  1 allocs/op
+BenchmarkActAdd-16                                6406 ns/op  32768 B/op  1 allocs/op
+BenchmarkAngular-16                               39506 ns/op  98304 B/op  3 allocs/op
+BenchmarkAsyncScorer_PushActivation-16            2037 ns/op  254 B/op  1 allocs/op
+BenchmarkAsyncScorer_PushActivationPooled-16      2371 ns/op  674 B/op  2 allocs/op
+BenchmarkBiprojectedAblation-16                   32019 ns/op  65536 B/op  2 allocs/op
+BenchmarkCASTLatency-16                           6271 ns/op  0 B/op  0 allocs/op
+BenchmarkCrescendoDetector_StepTurn-16            10912 ns/op  8812 B/op  2 allocs/op
+BenchmarkDispatcher_Apply-16                      16097 ns/op  49156 B/op  1 allocs/op
+BenchmarkDot-16                                   717.3 ns/op  0 B/op  0 allocs/op
+BenchmarkExtendedRefusalFineTuner_HardenLayer-16  44051 ns/op  51514 B/op  162 allocs/op
+BenchmarkGCADApply-16                             8555 ns/op  32768 B/op  1 allocs/op
+BenchmarkGCADApplyInPlace-16                      3903 ns/op  0 B/op  0 allocs/op
+BenchmarkKVCacheAccumulationTracker_RecordTurn-16  9756 ns/op  229 B/op  0 allocs/op
+BenchmarkLoRASteerer_ApplyLoRA-16                 153637492 ns/op  268632064 B/op  8194 allocs/op
+BenchmarkNormalize-16                             16182 ns/op  32768 B/op  1 allocs/op
+BenchmarkNormPreservingAblation-16                22399 ns/op  65536 B/op  2 allocs/op
+BenchmarkRidgeRegularizedProjection-16            93981 ns/op  33216 B/op  11 allocs/op
+BenchmarkScorer_Score-16                          6539 ns/op  256 B/op  2 allocs/op
+BenchmarkScorer_ScoreWithNoise-16                 38794 ns/op  258 B/op  2 allocs/op
+BenchmarkScorer_SubspaceScore-16                  1351 ns/op  0 B/op  0 allocs/op
+BenchmarkSelectiveSteerer_ComputeSteering-16      37360 ns/op  98400 B/op  4 allocs/op
+BenchmarkShrinkageCovariance-16                   224574 ns/op  86913 B/op  164 allocs/op
+BenchmarkSigmoid-16                               4.720 ns/op  0 B/op  0 allocs/op
+BenchmarkWinsorize-16                             21668 ns/op  98304 B/op  3 allocs/op

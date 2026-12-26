@@ -24,7 +24,7 @@ kernel void cosine_similarity_kernel(
     float norm_d = 0.0f;
 
     // Strided loop across the dimension
-    for (int i = lid.x; i < dim; i += threads_per_threadgroup) {
+    for (int i = int(lid.x); i < dim; i += int(threads_per_threadgroup)) {
         float a = activation[i];
         float d = current_dir[i];
         dot_sum += a * d;

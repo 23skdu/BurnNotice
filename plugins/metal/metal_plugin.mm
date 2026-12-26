@@ -1,6 +1,7 @@
 #include "kernel.h"
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#include <cstring>
 #include <iostream>
 #include <vector>
 
@@ -30,7 +31,7 @@ static NSString* const kShaderSource = @"\n"
 "    float dot_sum = 0.0f;\n"
 "    float norm_a = 0.0f;\n"
 "    float norm_d = 0.0f;\n"
-"    for (int i = lid.x; i < dim; i += threads_per_threadgroup) {\n"
+"    for (int i = int(lid.x); i < dim; i += int(threads_per_threadgroup)) {\n"
 "        float a = activation[i];\n"
 "        float d = current_dir[i];\n"
 "        dot_sum += a * d;\n"
@@ -105,6 +106,7 @@ void initialize_metal() {
 extern "C" {
 
 void gpu_cosine_similarity(const float* activation, const float* directions, int dim, int num_directions, float* output_scores) {
+    if (dim <= 0 || num_directions <= 0 || activation == nullptr || directions == nullptr || output_scores == nullptr) return;
     @autoreleasepool {
         initialize_metal();
         if (!cosinePipeline) return;
@@ -127,7 +129,8 @@ void gpu_cosine_similarity(const float* activation, const float* directions, int
         [encoder setBytes:&dim length:sizeof(int) atIndex:3];
         [encoder setBytes:&num_directions length:sizeof(int) atIndex:4];
 
-        MTLSize gridSize = MTLSizeMake(1, num_directions, 1);
+        // tgid.x indexes the direction, so dispatch num_directions threadgroups on the X axis.
+        MTLSize gridSize = MTLSizeMake(num_directions, 1, 1);
         NSUInteger threadGroupSize = cosinePipeline.maxTotalThreadsPerThreadgroup;
         if (threadGroupSize > (NSUInteger)dim) {
             threadGroupSize = dim;
@@ -146,6 +149,7 @@ void gpu_cosine_similarity(const float* activation, const float* directions, int
 }
 
 void gpu_dynamic_rotation(float* activation, const float* direction, int dim, float theta, float* output_activation) {
+    if (dim <= 0 || activation == nullptr || direction == nullptr || output_activation == nullptr) return;
     @autoreleasepool {
         initialize_metal();
         if (!rotationPipeline) return;
@@ -171,9 +175,10 @@ void gpu_dynamic_rotation(float* activation, const float* direction, int dim, fl
             w = dim;
         }
         MTLSize threadgroupSize = MTLSizeMake(w, 1, 1);
-        MTLSize gridSize = MTLSizeMake((dim + w - 1) / w, 1, 1);
+        // dispatchThreads expects total thread count (dim), not threadgroup count.
+        MTLSize threadCount = MTLSizeMake((NSUInteger)dim, 1, 1);
 
-        [encoder dispatchThreads:gridSize threadsPerThreadgroup:threadgroupSize];
+        [encoder dispatchThreads:threadCount threadsPerThreadgroup:threadgroupSize];
         [encoder endEncoding];
 
         [commandBuffer commit];

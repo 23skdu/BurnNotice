@@ -1,3 +1,14 @@
+# Compile CUDA kernel sources with nvcc in the NVIDIA CUDA devel image and archive
+# them for deployment alongside the Go binaries.
+FROM nvidia/cuda:12.4.1-devel-ubuntu22.04 AS cuda-kernels
+
+WORKDIR /src
+COPY plugins/cuda_kernels.cu plugins/cuda_kernels.cu
+RUN nvcc -std=c++17 -O3 -arch=sm_52 -c plugins/cuda_kernels.cu -o /tmp/cuda_kernels.o && \
+    nvcc -std=c++17 -arch=sm_52 --ptx plugins/cuda_kernels.cu -o /tmp/cuda_kernels.ptx && \
+    ar rcs /tmp/libburnnotice_cuda.a /tmp/cuda_kernels.o && \
+    ls -lh /tmp/libburnnotice_cuda.a /tmp/cuda_kernels.ptx
+
 # Builder stays on bookworm (glibc 2.36) so the CGO binaries run on the
 # Ubuntu 24.04 (glibc 2.39) CUDA runtime image; trixie ships glibc 2.41.
 FROM golang:1.27.4-bookworm AS builder
@@ -32,6 +43,7 @@ RUN (userdel -r ubuntu 2>/dev/null || true) && \
     useradd -u 1000 -g burnnotice -s /bin/sh -m burnnotice
 
 COPY --from=builder /bin/burnnotice /bin/burnnotice-dashboard /bin/
+COPY --from=cuda-kernels /tmp/libburnnotice_cuda.a /tmp/cuda_kernels.ptx /opt/burnnotice/cuda/
 
 RUN mkdir -p /data/profiles /data/models /static /templates && \
     chown -R burnnotice:burnnotice /data

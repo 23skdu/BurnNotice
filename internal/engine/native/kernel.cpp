@@ -54,12 +54,24 @@ void gpu_dynamic_rotation(float* activation, const float* direction, int dim, fl
     // Compute orthogonal component
     float* ortho = new float[dim];
     float ortho_norm_sq = 0.0f;
+    float act_norm_sq = 0.0f;
     for (int i = 0; i < dim; ++i) {
+        act_norm_sq += activation[i] * activation[i];
         ortho[i] = activation[i] - proj * (direction[i] / dir_norm);
         ortho_norm_sq += ortho[i] * ortho[i];
     }
     float ortho_norm = std::sqrt(ortho_norm_sq);
-    if (ortho_norm < 1e-10f) ortho_norm = 1e-10f;
+    float act_norm = std::sqrt(act_norm_sq);
+
+    // Near-parallel activations have a degenerate orthogonal basis; dividing by a tiny
+    // float32 residual amplifies rounding noise. Leave parallel components unchanged.
+    if (ortho_norm < 1e-4f * act_norm || ortho_norm < 1e-10f) {
+        for (int i = 0; i < dim; ++i) {
+            output_activation[i] = activation[i];
+        }
+        delete[] ortho;
+        return;
+    }
 
     float cos_t = std::cos(theta);
     float sin_t = std::sin(theta);

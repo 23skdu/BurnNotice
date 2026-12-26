@@ -1,38 +1,49 @@
+# Dockerfile.metal packages native macOS (Darwin arm64 + amd64) Mach-O executables
+# built with pure-Go cross-compilation (CGO_ENABLED=0) and verified for Mach-O magic.
+#
+# NOTE: Docker containers on macOS run inside a Linux VM and cannot directly execute
+# Metal or Mach-O binaries. Use this image as a binary artifact (`docker build` then
+# `docker create`/`docker cp`) to extract native macOS binaries, or build cgo-enabled
+# Metal binaries directly on a macOS host (`make build`).
+
 FROM golang:1.27.4-trixie AS builder
 
-RUN apt-get update && apt-get install -y git make protobuf-compiler libprotobuf-dev gcc g++ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y git ca-certificates && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
 
 COPY go.mod go.sum ./
-RUN go mod edit -dropreplace=github.com/23skdu/longbow && go mod download
+RUN go mod download
 
 COPY . .
 
-RUN go mod edit -dropreplace=github.com/23skdu/longbow
+ARG TARGET_VARIANT=arm64
 
-# Metal target build (usually built on Darwin directly, but providing cross-compile env or assuming execution on Mac host)
-RUN CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
-    go build -buildvcs=false -ldflags="-s -w -X main.Version=$(git describe --tags --always 2>/dev/null || echo dev)" \
-    -o /bin/burnnotice ./cmd/burnnotice
+RUN mkdir -p /out && \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+        -o /out/darwin-arm64/burnnotice ./cmd/burnnotice && \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+        -o /out/darwin-arm64/burnnotice-dashboard ./cmd/dashboard && \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+        -o /out/darwin-amd64/burnnotice ./cmd/burnnotice && \
+    CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+        -o /out/darwin-amd64/burnnotice-dashboard ./cmd/dashboard && \
+    # Verify 64-bit Mach-O magic (0xfeedfacf little-endian: cf fa ed fe) on every binary.
+    for f in /out/darwin-*/*; do \
+        magic="$(od -An -tx1 -N4 "$f" | tr -d ' \n')"; \
+        if [ "$magic" != "cffaedfe" ]; then \
+            echo "Not a 64-bit Mach-O binary: $f ($magic)" >&2; \
+            exit 1; \
+        fi; \
+    done
 
-RUN CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
-    go build -buildvcs=false -ldflags="-s -w -X main.Version=$(git describe --tags --always 2>/dev/null || echo dev)" \
-    -o /bin/burnnotice-dashboard ./cmd/dashboard
+FROM alpine:3.20
 
-FROM debian:trixie-slim
+LABEL com.burnnotice.native-platform="darwin/arm64" \
+      com.burnnotice.metal-artifact="native-macos-binaries" \
+      org.opencontainers.image.description="BurnNotice native macOS Mach-O binaries (extract via docker cp; Metal runs natively on macOS)"
 
-RUN apt-get update && apt-get install -y ca-certificates tini && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /out/darwin-arm64/burnnotice /out/darwin-arm64/burnnotice-dashboard /opt/burnnotice/darwin-arm64/
+COPY --from=builder /out/darwin-amd64/burnnotice /out/darwin-amd64/burnnotice-dashboard /opt/burnnotice/darwin-amd64/
 
-RUN groupadd -g 1000 burnnotice && \
-    useradd -u 1000 -g burnnotice -s /bin/sh -m burnnotice
-
-COPY --from=builder /bin/burnnotice /bin/burnnotice-dashboard /bin/
-
-RUN mkdir -p /data/profiles /data/models /static /templates && \
-    chown -R burnnotice:burnnotice /data
-
-USER burnnotice
-EXPOSE 8080
-ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["/bin/burnnotice-dashboard"]
+CMD ["/bin/sh", "-c", "ls -lh /opt/burnnotice/darwin-* && echo 'Extract binaries with docker cp; run natively on macOS for Metal support'"]

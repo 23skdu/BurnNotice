@@ -2,8 +2,8 @@
 
 This project is released under the [Unlicense](https://unlicense.org).
 
-> **Status**: In Progress — Improvement Phase
-> **Last Updated**: 2026-11-27
+> **Status**: Complete — All 10 Improvement Steps Implemented and Verified
+> **Last Updated**: 2026-12-26
 > **Version**: 0.9.3
 > **Scope**: Ten improvement steps identified through deep gap analysis of the completed v0.8/v0.9 improvement plan, formal verification work, and full quality gate validation.
 
@@ -44,10 +44,12 @@ This project is released under the [Unlicense](https://unlicense.org).
 | 6 | Security hygiene | 56 nosec annotations (25 G304, 18 G115, 7 G103) | Could reduce by ~25% with input validation | Medium |
 | 7 | Observability | 66 metrics (per-layer scoring/steering latency, queue depth, GPU memory, GCAD/Crescendo/DoRA/re-anchor durations); OTLP trace spans added (Step 7 complete) | Grafana panels and metrics.md updated | Low |
 | 8 | Error handling | CLI errors are basic; no retry logic for network ops | Improve UX and resilience | Medium |
-| 9 | Cross-platform | Metal/CUDA kernels untested in CI | No CI coverage for GPU compilation | Low |
+| 9 | Cross-platform | CI compiles CUDA (`nvcc`), Metal (`xcrun metal`), and 5 OS/arch targets; native tests on Linux/macOS/Windows (Step 9 complete) | All 5 platform targets and GPU kernel builds verified in CI | Low |
 | 10 | Code quality | 76 fuzz targets; 6 packages have none | Expand fuzz coverage; add complexity thresholds | Medium |
 
-### Packages Without Fuzz Targets
+### Packages Without Fuzz Targets (Historical — Resolved in Step 10)
+
+All six packages below now have native `Fuzz*` targets (97 fuzz targets across all 33 non-template packages in `internal/` and `cmd/`):
 
 - `internal/checkpoint`
 - `internal/compliance`
@@ -248,16 +250,16 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Improve Metal/CUDA kernel compilation and testing in CI.
 
-- [ ] Add macOS (Metal) build target to CI (GitHub Actions macOS runner).
-- [ ] Add CUDA kernel compilation check (nvcc) in CI.
-- [ ] Add Metal shader compilation check (xcrun metal) in CI.
-- [ ] Add cross-platform test matrix (linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64).
-- [ ] Add GPU kernel unit tests (CPU fallback verification).
-- [ ] Document GPU setup requirements in `docs/architecture.md`.
-- [ ] Verify Docker image for CUDA (already exists).
-- [ ] Verify Docker image for Metal (already exists).
-- [ ] Test WASM execution on all supported platforms.
-- [ ] Add platform-specific performance baselines.
+- [x] Add macOS (Metal) build target to CI (GitHub Actions macOS runner) (`metal-build` job on `macos-latest` builds native cgo `darwin/arm64` and `darwin/amd64` binaries).
+- [x] Add CUDA kernel compilation check (nvcc) in CI (`cuda-check` job compiles `.o` and `.ptx` with `nvcc` in `nvidia/cuda:12.4.1-devel-ubuntu22.04` via Docker — also verified locally with nvcc 12.4).
+- [x] Add Metal shader compilation check (xcrun metal) in CI (`xcrun -sdk macosx metal -c plugins/metal/kernels.metal` plus `clang++ -fsyntax-only` ObjC++ plugin check on `macos-latest`).
+- [x] Add cross-platform test matrix (linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64) (`cross-platform` compiles `go vet` + all package test binaries for all 5 targets; `cross-platform-native` runs tests natively on Linux, macOS, Windows — all verified locally).
+- [x] Add GPU kernel unit tests (CPU fallback verification) (`cpu_fallback_test.go` oracle parity across cgo C++ and `CGO_ENABLED=0` pure-Go paths; also fixed parallel-activation float32 residual amplification bug in `kernel.cpp` and `dispatch_fallback.go`).
+- [x] Document GPU setup requirements in `docs/architecture.md` (`## GPU Platform Setup & Kernel Verification` covering CUDA, Metal, CPU fallback, Dockerfiles, and CI matrix).
+- [x] Verify Docker image for CUDA (`Dockerfile.cuda` now includes a real `cuda-kernels` `nvcc` stage building `libburnnotice_cuda.a` and `.ptx`; `docker build --target cuda-kernels` verified locally and in CI).
+- [x] Verify Docker image for Metal (`Dockerfile.metal` fixed from broken Debian-to-darwin cgo cross-compile to pure-Go Mach-O cross-compilation with header-magic verification and artifact packaging; `docker build -f Dockerfile.metal .` and `docker cp` verified `Mach-O 64-bit arm64 executable` locally).
+- [x] Test WASM execution on all supported platforms (`go test ./internal/wasm` runs natively on Linux, macOS, Windows in `cross-platform-native` and on macOS in `metal-build`, and cross-compiles test binaries for all 5 OS/arch targets in `cross-platform` — all 5 cross-compiles verified locally).
+- [x] Add platform-specific performance baselines (`docs/benchmarks/platforms/linux-amd64.txt` committed with header metadata; `scripts/record-platform-baseline.sh` records native baselines per `<GOOS>-<GOARCH>` and CI uploads native platform baseline artifacts).
 - [x] Add GPU memory usage metrics (`burnnotice_gpu_memory_used_bytes` and `burnnotice_scheduler_available_memory_bytes` wired into `internal/scheduler`).
 
 **Acceptance criteria**: CI tests all 5 platform targets; GPU kernels compile; platform baselines committed.
@@ -281,7 +283,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] Run `go test -shuffle=on` in CI to catch order-dependent tests.
 - [x] Run `golangci-lint` with additional linters (gocyclo, gocognit, funlen) plus nolintlint via `.golangci.yml`.
 - [x] Add code complexity thresholds to CI (max cyclomatic complexity 15 via `gocyclo` min-complexity 15 in `.golangci.yml`, enforced by `make lint` in CI and `verify.sh`; legacy complex functions carry explained `//nolint:gocyclo` exemptions).
-- [x] Target: 90+ fuzz targets across 34 packages (achieved: 92 targets).
+- [x] Target: 90+ fuzz targets across 34 packages (achieved: 97 fuzz targets across 33 fuzz-enabled packages, 34 total Go packages).
 
 **Acceptance criteria**: 90+ fuzz targets; complexity thresholds enforced; shuffle tests in CI.
 
