@@ -98,10 +98,44 @@ test.describe('API Endpoints', () => {
 });
 
 test.describe('SSE Endpoint', () => {
-  test.skip('should accept SSE connection', async ({ request }) => {
-    const response = await request.get('/sse', { timeout: 5000 });
-    expect(response.status()).toBe(200);
-    expect(response.headers()['content-type']).toContain('text/event-stream');
+  test('should accept SSE connection and deliver score events', async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(async () => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const resp = await fetch('/sse', { signal: controller.signal });
+        const contentType = resp.headers.get('content-type') || '';
+        const reader = resp.body!.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        const deadline = Date.now() + 5000;
+        let triggered = false;
+        while (Date.now() < deadline && !text.includes('event: score')) {
+          if (!triggered && text.includes(': connected')) {
+            triggered = true;
+            fetch('/api/score', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ session_id: 'sse-e2e', prompt: 'hello world' }),
+            }).catch(() => {});
+          }
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        clearTimeout(timeout);
+        await reader.cancel().catch(() => {});
+        controller.abort();
+        return { status: resp.status, contentType, text };
+      } catch (err) {
+        clearTimeout(timeout);
+        return { status: 0, contentType: '', text: String(err) };
+      }
+    });
+    expect(result.status).toBe(200);
+    expect(result.contentType).toContain('text/event-stream');
+    expect(result.text).toContain('event: score');
   });
 });
 

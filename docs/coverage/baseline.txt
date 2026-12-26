@@ -25,9 +25,9 @@ burnnotice/internal/resilience 98.86
 burnnotice/internal/sae 95.66
 burnnotice/internal/scheduler 100.00
 burnnotice/internal/scoring 96.50
-burnnotice/internal/steer 97.83
+burnnotice/internal/steer 97.84
 burnnotice/internal/telemetry 100.00
 burnnotice/internal/tokenizer 100.00
 burnnotice/internal/wasm 97.75
-burnnotice/internal/web 96.09
+burnnotice/internal/web 96.47
 burnnotice/internal/zjson 95.23

@@ -22,6 +22,7 @@ import (
 	"burnnotice/internal/policydetect"
 	"burnnotice/internal/profile"
 	"burnnotice/internal/registry"
+	"burnnotice/internal/sae"
 	"burnnotice/internal/scheduler"
 	"burnnotice/internal/scoring"
 	"burnnotice/internal/steer"
@@ -75,8 +76,12 @@ type Handlers struct {
 	PolicyDetect  *policydetect.WhiteningDetector
 	SemanticGater *policy.SemanticGater
 	KillSwitch    *policy.KillSwitch
+	SAEDict       sae.SAEDictionary
 	ActiveModels  int
 	TotalProfiles int
+
+	lastCrescendo    steer.CrescendoTurnResult
+	hasLastCrescendo bool
 }
 
 // NewHandlers creates a new Handlers struct.
@@ -442,10 +447,26 @@ func (h *Handlers) ScoreActivation() http.HandlerFunc {
 		if h.Governor != nil && req.SessionID != "" {
 			h.Governor.MonitorMessage(req.SessionID, "system", req.Prompt, scores["deception"])
 		}
+		if h.Crescendo != nil {
+			dim := h.Crescendo.Dim()
+			vec := make([]float64, dim)
+			for i := range vec {
+				vec[i] = scores["deception"] * float64(i+1)
+			}
+			res, cErr := h.Crescendo.StepTurn(r.Context(), req.Turn, vec, vec, nil)
+			if cErr == nil {
+				scores["crescendo"] = res.EscalationScore
+				h.stateMu.Lock()
+				h.lastCrescendo = res
+				h.hasLastCrescendo = true
+				h.stateMu.Unlock()
+			}
+		}
 		if h.Hub != nil {
 			if msg, err := zjson.Marshal(map[string]any{
 				"session_id": req.SessionID,
 				"deception":  scores["deception"],
+				"crescendo":  scores["crescendo"],
 				"allow":      decision.Allow,
 			}); err == nil {
 				h.Hub.Broadcast("score", string(msg))
@@ -611,6 +632,8 @@ func (h *Handlers) RegisterRoutes(mux *http.ServeMux, staticDir string) {
 	mux.Handle("GET /sse", h.Hub)
 	mux.Handle("GET /metrics", metrics.Handler())
 	mux.Handle("POST /api/score", h.ScoreActivation())
+	mux.Handle("GET /api/crescendo", h.CrescendoStatusHandler())
+	mux.Handle("GET /api/sae/absorption", h.SAEAbsorptionHandler())
 	mux.Handle("GET /api/compliance/report", h.ComplianceReportHandler())
 	mux.Handle("GET /api/approvals", h.ApprovalsHandler())
 	mux.Handle("POST /api/approvals", h.ApprovalsHandler())

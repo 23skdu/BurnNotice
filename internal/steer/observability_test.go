@@ -125,3 +125,26 @@ func TestObservability_GCADSADAndSchedulerMetrics(t *testing.T) {
 		t.Error("expected GCADDecayDuration observations")
 	}
 }
+
+func TestCrescendo_SnapshotAndDim(t *testing.T) {
+	sub := [][]float64{{1, 0, 0, 0}}
+	cfg := DefaultCrescendoConfig()
+	cd, err := NewCrescendoDetector(sub, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cd.Dim() != 4 {
+		t.Errorf("Dim = %d, want 4", cd.Dim())
+	}
+	s0 := cd.Snapshot()
+	if s0.WindowTurns != 0 || s0.EscalationCount != 0 || s0.ReAnchorCount != 0 || s0.EscalationThreshold != cd.cfg.EscalationThreshold {
+		t.Errorf("initial snapshot = %+v", s0)
+	}
+	if _, err := cd.StepTurn(context.Background(), 1, []float64{1, 0, 0, 0}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	s1 := cd.Snapshot()
+	if s1.WindowTurns != 1 {
+		t.Errorf("snapshot after one turn = %+v", s1)
+	}
+}

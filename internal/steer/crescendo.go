@@ -456,6 +456,33 @@ func computeWindowLadderMetrics(window []crescendoWindowEntry) (slope float64, p
 	return slope, posRatio
 }
 
+// CrescendoSnapshot summarizes current detector state for observability endpoints.
+type CrescendoSnapshot struct {
+	WindowTurns         int     `json:"window_turns"`
+	EscalationCount     int     `json:"escalation_count"`
+	ReAnchorCount       int     `json:"reanchor_count"`
+	LastPrefixScore     float64 `json:"last_prefix_score"`
+	EscalationThreshold float64 `json:"escalation_threshold"`
+}
+
+// Dim returns the activation dimension expected by the detector.
+func (cd *CrescendoDetector) Dim() int {
+	return cd.dim
+}
+
+// Snapshot returns a consistent read-only snapshot of detector counters.
+func (cd *CrescendoDetector) Snapshot() CrescendoSnapshot {
+	cd.mu.RLock()
+	defer cd.mu.RUnlock()
+	return CrescendoSnapshot{
+		WindowTurns:         len(cd.window),
+		EscalationCount:     cd.escalationTotal,
+		ReAnchorCount:       cd.reAnchorTotal,
+		LastPrefixScore:     cd.lastPrefixScore,
+		EscalationThreshold: cd.cfg.EscalationThreshold,
+	}
+}
+
 // ReAnchorCount returns the total number of full-prefix re-anchor operations performed.
 func (cd *CrescendoDetector) ReAnchorCount() int {
 	cd.mu.RLock()

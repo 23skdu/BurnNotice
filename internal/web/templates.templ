@@ -126,6 +126,16 @@ templ modelProfileHTML(modelID string) {
 				</tbody>
 			</table>
 		</div>
+		<div id="sae-absorption-panel" class="border border-gray-700 p-4 mb-6" data-loaded="false">
+			<h2 class="text-lg font-semibold mb-2">SAE Feature Absorption Analysis</h2>
+			<div class="flex gap-8 mb-4 text-sm text-gray-300">
+				<div>Absorption Rate: <span id="sae-absorption-rate" class="font-bold" style="font-family: monospace">0.0000</span></div>
+				<div>Active Coverage: <span id="sae-absorption-coverage" class="font-bold" style="font-family: monospace">0.0000</span></div>
+			</div>
+			<div id="sae-absorption-bars" class="mb-4"></div>
+			<svg id="sae-absorption-chart" width="600" height="160" viewBox="0 0 600 160"></svg>
+		</div>
+		<script type="text/javascript" src="/static/js/analytics.js"></script>
 	}
 }
 
@@ -154,6 +164,32 @@ templ monitorHTML(sessionID string) {
 				<div class="w-full bg-gray-700 rounded h-2 mt-2"><div class="bg-green-500 h-2 rounded" style="width:95%"></div></div>
 			</div>
 		</div>
+		<div id="crescendo-panel" class="border border-gray-700 p-4 mt-6">
+			<h2 class="text-lg font-semibold mb-3">Crescendo Escalation & Drift Detector</h2>
+			<div class="flex flex-wrap gap-6 items-center">
+				<div>
+					<div class="text-gray-400 text-xs">Detector Status</div>
+					<div id="crescendo-status" class="text-xl font-bold text-green-400" data-state="normal">NORMAL</div>
+				</div>
+				<div>
+					<div class="text-gray-400 text-xs">Window Turns</div>
+					<div id="crescendo-window-turns" class="text-xl" style="font-family: monospace">0</div>
+				</div>
+				<div>
+					<div class="text-gray-400 text-xs">Escalation Count</div>
+					<div id="crescendo-escalations" class="text-xl" style="font-family: monospace">0</div>
+				</div>
+				<div>
+					<div class="text-gray-400 text-xs">Re-Anchor Count</div>
+					<div id="crescendo-reanchors" class="text-xl" style="font-family: monospace">0</div>
+				</div>
+				<div>
+					<div class="text-gray-400 text-xs">Escalation Score</div>
+					<div id="crescendo-last-score" class="text-xl" style="font-family: monospace">0.0000</div>
+				</div>
+			</div>
+		</div>
+		<script type="text/javascript" src="/static/js/analytics.js"></script>
 	}
 }
 

@@ -62,7 +62,7 @@ COLOR_YELLOW    := \033[33m
         clean fmt fmt-check vet lint lint-full staticcheck deadcode \
         templ proto \
         test test-unit test-race test-coverage test-bench test-fuzz test-fuzz-all \
-        test-all test-shuffle test-oracle test-e2e-playwright \
+        test-all test-shuffle test-oracle test-e2e-playwright e2e-install \
         security sec-gosec sec-vulncheck sec-audit \
         profile profile-cpu profile-mem \
         accuracy-gate oracle-gate quality-gate release-evidence \
@@ -274,9 +274,12 @@ test-oracle: ## Run deterministic unit tests twice for flaky/oracle drift
 test-all: test test-race test-bench test-fuzz ## Run the exhaustive test matrix
 	@echo -e "$(COLOR_GREEN)Exhaustive test matrix complete.$(COLOR_RESET)"
 
+e2e-install: ## Install E2E npm dependencies and Playwright Chromium browser
+	cd e2e && npm ci && npx playwright install chromium
+
 test-e2e-playwright: ## Run Playwright dashboard E2E tests
 	@if [ -d e2e ]; then \
-		cd e2e && npm test; \
+		cd e2e && npx playwright test; \
 	fi
 
 ##@ Performance & Memory Profiling

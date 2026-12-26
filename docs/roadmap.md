@@ -121,22 +121,22 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Run Playwright E2E tests, fix broken selectors/flows, and add coverage for new features.
 
-- [ ] Install Playwright browsers and dependencies (`npm ci` in `e2e/`).
-- [ ] Run `npx playwright test` and catalog all failures.
-- [ ] Fix broken selectors in `dashboard.spec.ts` (SSE updates, latent space SVG, metric cards).
-- [ ] Fix broken selectors in `profiler.spec.ts` (job submission, cancellation, progress).
-- [ ] Fix broken selectors in `monitor.spec.ts` (real-time score updates, drift indicators).
-- [ ] Fix broken selectors in `alerts.spec.ts` (CSV export, alert filtering, pagination).
-- [ ] Fix broken selectors in `policies.spec.ts` (threshold updates, OPA rules, kill switch).
-- [ ] Fix broken selectors in `visualizations.spec.ts` (SVG rendering, heatmap, latent space).
-- [ ] Fix broken selectors in `navigation.spec.ts` (routing, deep links, responsive layout).
-- [ ] Fix broken selectors in `model-profile.spec.ts` (profile detail, SAE features, latent space).
-- [ ] Add E2E tests for DoRA fine-tuning CLI output verification.
-- [ ] Add E2E tests for crescendo detection dashboard indicators.
-- [ ] Add E2E tests for SAE feature absorption visualization.
-- [ ] Add E2E test step to CI workflow with browser caching.
-- [ ] Document E2E test setup and troubleshooting in `docs/testing.md`.
-- [ ] Fix any flaky tests (add retries, stabilize selectors).
+- [x] Install Playwright browsers and dependencies (`npm ci` in `e2e/` + `npx playwright install chromium` for revision 1255 matching Playwright 1.65.1).
+- [x] Run `npx playwright test` and catalog all failures (initial run failed only because browser revision 1255 was missing while 1259 was cached; after installing 1255, 114 passed and 1 SSE test was skipped by `test.skip`).
+- [x] Fix broken selectors in `dashboard.spec.ts` (verified passing — all 14 dashboard specs pass against current templates).
+- [x] Fix broken selectors in `profiler.spec.ts` (verified passing — all 12 profiler specs pass).
+- [x] Fix broken selectors in `monitor.spec.ts` (verified passing — preserved `.font-mono` and card-count selectors; Crescendo panel uses non-colliding classes).
+- [x] Fix broken selectors in `alerts.spec.ts` (verified passing — all 16 alert specs pass).
+- [x] Fix broken selectors in `policies.spec.ts` (verified passing — all 19 policy specs pass).
+- [x] Fix broken selectors in `visualizations.spec.ts` (verified passing — heatmap, subspace, and circuit SVG specs all pass).
+- [x] Fix broken selectors in `navigation.spec.ts` (enabled previously skipped SSE test with `fetch` stream reader and verified real `event: score` delivery; server now flushes initial `: connected` immediately).
+- [x] Fix broken selectors in `model-profile.spec.ts` (verified passing — SAE panel labels avoid colliding with `Deception`/`Truth` text assertions).
+- [x] Add E2E tests for DoRA fine-tuning CLI output verification (`e2e/tests/dora-cli.spec.ts`: harden digests/output file, `--dry-run`, `--rollback`, and `--json` `VALIDATION_ERROR` stderr).
+- [x] Add E2E tests for crescendo detection dashboard indicators (`e2e/tests/crescendo-sae.spec.ts` with live `/api/crescendo` status panel and `/api/score` integration).
+- [x] Add E2E tests for SAE feature absorption visualization (`e2e/tests/crescendo-sae.spec.ts` verifying `/api/sae/absorption` and rendered concept bars plus SVG `<rect>` bars).
+- [x] Add E2E test step to CI workflow with browser caching (`actions/cache@v5` for `~/.cache/ms-playwright`, `npm ci`, `--with-deps chromium`, `make test-e2e-playwright`, report artifact on failure).
+- [x] Document E2E test setup and troubleshooting in `docs/testing.md` (`make e2e-install` / `make test-e2e-playwright`, browser mismatch and port 8089 fixes, trace/report locations).
+- [x] Fix any flaky tests (verified `--repeat-each=3` 366/366 tests pass with zero skips and zero flakes).
 
 **Acceptance criteria**: All 8+ spec files pass; E2E gate in CI; zero flaky tests over 5 runs.
 

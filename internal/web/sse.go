@@ -72,6 +72,10 @@ func (h *SSEHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ch := h.AddClient()
 	defer h.RemoveClient(ch)
 
+	// Flush headers and initial SSE comment so clients connect immediately.
+	_, _ = fmt.Fprint(w, ": connected\n\n")
+	flusher.Flush()
+
 	for {
 		select {
 		case <-r.Context().Done():

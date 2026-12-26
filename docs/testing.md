@@ -175,6 +175,40 @@ To regenerate the coverage profile without enforcing:
 make test-coverage   # writes coverage.out + coverage.html
 ```
 
+## End-to-End (Playwright) Testing
+
+Playwright E2E tests live in `e2e/tests/` (11 spec files, 122 Chromium tests) and run against a live `dashboard` server spawned by Playwright's `webServer` on `http://127.0.0.1:8089` (`PORT=8089`).
+
+### Setup and Execution
+
+```bash
+# Install npm packages and matching Chromium binary
+make e2e-install
+
+# Run all E2E specs (starts dashboard automatically; also mirrored in CI)
+make test-e2e-playwright
+
+# Run a single spec or repeat to check flakiness
+cd e2e && npx playwright test tests/crescendo-sae.spec.ts
+cd e2e && npx playwright test --repeat-each=3
+```
+
+CI (`quality-gates` job) caches `~/.cache/ms-playwright` keyed on `e2e/package-lock.json` via `actions/cache@v5`, runs `npm ci`, `npx playwright install --with-deps chromium` (installs missing browser revision plus OS libraries), runs `make test-e2e-playwright`, and uploads `e2e/playwright-report/` as an artifact on failure.
+
+### Coverage of the E2E Suite
+
+- **Pages and navigation**: `dashboard`, `profiler`, `model-profile`, `monitor`, `alerts`, `policies`, `visualizations`, `navigation` specs cover titles, cards, tables, forms, SVG renderings, HTMX links, responsive viewports, API endpoints, static files, and 404/405 handling.
+- **SSE streaming**: Connects to `/sse` over `fetch`/`ReadableStream` using an `AbortController` (plain `request.get` waits for stream end and is therefore unsuitable for never-closing SSE streams), verifies immediate `: connected` flush and live `event: score` delivery triggered by `POST /api/score`.
+- **DoRA fine-tuning CLI** (`dora-cli.spec.ts`): Builds `./cmd/burnnotice`, verifies hardening digest changes and output checkpoint writing, `--dry-run` and `--rollback` behavior, and missing `--extended-refusal` producing an exit code `1` with a machine-readable `VALIDATION_ERROR` JSON report when `--json` is passed.
+- **Crescendo indicators and SAE absorption** (`crescendo-sae.spec.ts`): Verifies the live monitor Crescendo panel updates via `/api/crescendo` after `/api/score` calls, and the model-profile SAE absorption panel renders concept bars and SVG `<rect>` bars matching `/api/sae/absorption`.
+
+### Troubleshooting
+
+- **Browser executable mismatch** (`Executable doesn't exist at .../chromium_headless_shell-XXXX/...`): Run `cd e2e && npx playwright install chromium` (or `make e2e-install`). Browsers cached by a different Playwright version are not automatically reused.
+- **Port `8089` already in use**: Stop the existing process on port 8089 (`lsof -i :8089`), or unset a lingering dev server before re-running.
+- **Debugging failures locally**: Playwright retains traces, screenshots, and videos in `e2e/test-results/` on failure. Inspect `e2e/playwright-report/index.html` (`cd e2e && npx playwright show-report`).
+- **System library errors on Linux**: Run `cd e2e && npx playwright install --with-deps chromium` so required shared libraries are installed.
+
 ## Benchmark Regression Gate
 
 `make bench-regression` (`scripts/bench-regression.sh`) compares benchmark medians against `docs/benchmarks/baseline.txt` for `internal/scoring`, `internal/steer`, and `internal/math`. Both CI (CPU & Memory Profiling Gate) and `make ci-local` run it.
