@@ -57,8 +57,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: analysis (95.6), checkpoint (100), cmd/dashboard (100), converter (96.1), datasets (97.6), engine (96.1), hallucination (100), ledger (96.0), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100)
-- **90-95%**: agent (91.8), compliance (94.0), downloader (91.0), extract (92.3), longbow (91.8), policy (92.4), profiler (90.4), wasm (92.1), web (90.0), zjson (90.0)
+- **95%+**: analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), engine (96.1), hallucination (100), ledger (96.0), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100)
+- **90-95%**: agent (91.8), downloader (91.0), extract (92.3), longbow (91.8), policy (92.4), profiler (90.4), wasm (92.1), web (90.0), zjson (90.0)
 - **Below 90%**: cmd/burnnotice (86.8)
 
 ---
@@ -103,6 +103,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/policy` (90.1% → 92.4%): cover normalizeDecision and evalHTTP branches.
 - [x] `internal/telemetry` (94.4% → 100%): cover marshal, write, and read failure paths.
 - [x] `cmd/dashboard` (94.9% → 100%): cover OTel/ledger init warnings, kill-switch broadcast, profiler worker callback, default port resolution.
+- [x] `internal/compliance` (94.0% → 100%): cover alert classification, ledger errors, benchmark/bundle validation and digest failures.
 - [ ] `internal/profiler` (90.4%): cover manager with zero workers, job cancellation races, oversight profiling failures.
 - [ ] `internal/web` (91.7%): cover remaining handler error paths, SSE client disconnect, SVG generation failures.
 - [ ] `internal/zjson` (90.0%): cover token parser with malformed input, encode error paths, buffer pool exhaustion.
