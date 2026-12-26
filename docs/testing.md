@@ -167,3 +167,11 @@ To regenerate the coverage profile without enforcing:
 ```bash
 make test-coverage   # writes coverage.out + coverage.html
 ```
+
+### Coverage trend tracking
+
+`make coverage-baseline` records per-package statement coverage in `docs/coverage/baseline.txt`. `make coverage-trend` fails if any package drops below its recorded baseline (implemented in `scripts/coverage-trend.sh`).
+
+### Local CI mirror
+
+`make ci-local` runs the CI gate matrix locally: formatting, vet (including cross-platform), lint, security, race tests, coverage gate, accuracy and oracle gates, profiling, `make bench-regression`, fuzz smoke (`CI_FUZZ_TIME`, default 1s), and `make lean-verify`.

@@ -39,6 +39,13 @@ FUZZ_TIME       ?= 10
 COVER_FILE      ?= coverage.out
 COVER_HTML      ?= coverage.html
 
+# Local CI/CD knobs
+BENCH_BASELINE  ?= docs/benchmarks/baseline.txt
+BENCH_TOLERANCE ?= 25
+COVER_BASELINE  ?= docs/coverage/baseline.txt
+CI_FUZZ_TIME    ?= 1
+LEAN_DIR        ?= lean
+
 # Terminal colors
 COLOR_RESET     := \033[0m
 COLOR_BOLD      := \033[1m
@@ -55,6 +62,7 @@ COLOR_YELLOW    := \033[33m
         security sec-gosec sec-vulncheck sec-audit \
         profile profile-cpu profile-mem \
         accuracy-gate oracle-gate quality-gate release-evidence \
+        bench-regression coverage-baseline coverage-trend lean-build lean-verify ci-local \
         vet-cross-platform \
         verify pre-commit makehooks install-hooks install-commit-hook
 
@@ -213,6 +221,14 @@ test-coverage-gate: ## Enforce per-package statement coverage floors
 	@bash scripts/coverage-gate.sh /tmp/burnnotice-coverage-gate.out
 	@echo -e "$(COLOR_GREEN)Coverage gate passed.$(COLOR_RESET)"
 
+coverage-baseline: ## Record per-package coverage baseline for regression tracking
+	@echo -e "$(COLOR_CYAN)Writing coverage baseline to $(COVER_BASELINE)...$(COLOR_RESET)"
+	@bash scripts/coverage-trend.sh --write $(COVER_BASELINE)
+
+coverage-trend: ## Fail if any package coverage falls below the recorded baseline
+	@echo -e "$(COLOR_CYAN)Checking coverage trend against $(COVER_BASELINE)...$(COLOR_RESET)"
+	@bash scripts/coverage-trend.sh --check $(COVER_BASELINE)
+
 test-bench: ## Run Go benchmarks with allocation reporting
 	$(GO) test -bench=. -benchmem ./...
 
@@ -271,6 +287,11 @@ profile-mem: ## Run benchmarks with memory profiling across buffer pools, scorin
 	@cp -f mem-memory.out mem.out
 	@echo -e "$(COLOR_GREEN)Memory profiles written (mem.out, mem-*.out)$(COLOR_RESET)"
 
+bench-regression: ## Compare benchmarks against committed baseline (hard-fail on allocation regressions)
+	@echo -e "$(COLOR_CYAN)Running benchmark regression gate...$(COLOR_RESET)"
+	@bash scripts/bench-regression.sh $(BENCH_BASELINE) $(BENCH_TOLERANCE)
+	@echo -e "$(COLOR_GREEN)Benchmark regression gate passed.$(COLOR_RESET)"
+
 ##@ Accuracy & Oracle Quality Gates
 accuracy-gate: ## Run accuracy-focused tests and invariants
 	@echo -e "$(COLOR_CYAN)Running accuracy gate...$(COLOR_RESET)"
@@ -285,6 +306,12 @@ oracle-gate: ## Run deterministic oracle/golden tests
 quality-gate: lint-full security accuracy-gate oracle-gate ## Run all quality gates
 	@echo -e "$(COLOR_GREEN)Quality gate passed.$(COLOR_RESET)"
 
+ci-local: ## Run the full CI gate matrix locally
+	$(MAKE) fmt-check vet vet-cross-platform lint security test-race test-coverage-gate \
+		accuracy-gate oracle-gate profile bench-regression lean-verify
+	$(MAKE) test-fuzz FUZZ_TIME=$(CI_FUZZ_TIME)
+	@echo -e "$(COLOR_GREEN)Local CI matrix passed.$(COLOR_RESET)"
+
 release-evidence: ## Generate reproducible release evidence bundle in dist/evidence
 	@chmod +x scripts/release-evidence.sh
 	bash scripts/release-evidence.sh dist/evidence
@@ -297,6 +324,14 @@ vet-cross-platform: ## Vet packages for windows/darwin/linux targets
 	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 $(GO) vet ./internal/... ./cmd/...
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) vet ./internal/... ./cmd/...
 	@echo -e "$(COLOR_GREEN)Cross-platform vet passed.$(COLOR_RESET)"
+
+##@ Formal Verification
+lean-verify: ## Build Lean 4 proofs (mirrors CI lean-verification job)
+	@echo -e "$(COLOR_CYAN)Building Lean proofs in $(LEAN_DIR)...$(COLOR_RESET)"
+	@(cd $(LEAN_DIR) && lake build)
+	@echo -e "$(COLOR_GREEN)Lean proofs passed.$(COLOR_RESET)"
+
+lean-build: lean-verify ## Alias for lean-verify
 
 ##@ Git Hooks
 verify: ## Run scripts/verify.sh quality gate

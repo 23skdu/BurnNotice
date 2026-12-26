@@ -106,7 +106,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [ ] `internal/zjson` (90.0%): cover token parser with malformed input, encode error paths, buffer pool exhaustion.
 - [ ] `cmd/burnnotice` (85.8%): cover CLI command error branches, flag validation, rollback paths.
 - [ ] Raise coverage gate thresholds: internal 95%, cmd 90%.
-- [ ] Add coverage trend tracking to CI (fail on regression).
+- [ ] Wire local coverage trend tracking (`scripts/coverage-trend.sh`, `make coverage-trend`) into CI to fail on regression.
 
 **Acceptance criteria**: All internal packages ≥95%; cmd/burnnotice ≥90%; coverage gate updated and enforced.
 
@@ -148,7 +148,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [ ] Pin CPU governor to performance mode in CI for stable benchmarks.
 - [ ] Add benchmark result comparison to PR comments (GitHub Actions).
 - [ ] Document rebaseline procedure in `docs/testing.md`.
-- [ ] Add `make bench-regression` target (verify existing).
+- [x] Add `make bench-regression` target (verify existing).
 - [ ] Verify no false positives over 5 consecutive runs.
 - [ ] Add per-benchmark timeout to prevent hung benchmarks.
 
