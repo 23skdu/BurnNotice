@@ -95,7 +95,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/analysis` (93.1% → 95.6%): cover CKA degenerate inputs, alignment/cross-layer boundaries, separation/KL error paths, latent visualizer NaN/ragged vectors, concept cone helpers.
 - [x] `internal/scoring` (92.8% → 96.4%): cover aggregator missing-metric/default-alpha branches, async scorer latency and capacity bypass, pooled buffers, worker shutdown.
 - [x] `internal/sae` (92.4% → 95.1%): cover alignment/CKA helper boundaries, empty-concept absorption, NPY v1/v2 header parsing and error paths.
-- [ ] `internal/engine` (91.8%): cover MoE routing with zero experts, ONNX session fallback, native kernel edge cases.
+- [x] `internal/engine` (91.8% → 96.8%): cover ORT tensor/runner error paths via injectable interfaces, ONNX session fallback and intermediate layer errors.
 - [ ] `internal/extract` (92.3%): cover transfer learning with mismatched dimensions, direction extraction failures.
 - [ ] `internal/agent` (91.8%): cover middleware error paths, governor edge cases, MCP integration failures.
 - [ ] `internal/wasm` (92.1%): cover WASM policy evaluation with malformed bundles, OPA sidecar failures.

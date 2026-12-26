@@ -13,24 +13,76 @@ import (
 var (
 	onnxEnvInit sync.Once
 	onnxEnvErr  error
+
+	// Injectable tensor constructors and runner keep ORT error paths testable
+	// without requiring a native libonnxruntime shared library in CI.
+	newORTInputTensor = func(shape []int64, data []int64) (ortTensor, error) {
+		t, err := onnxruntime_go.NewTensor(shape, data)
+		if err != nil {
+			return nil, err
+		}
+		return ortTensorHandle{value: t}, nil
+	}
+	newORTOutputTensor = func(shape []int64, data []float32) (ortTensor, error) {
+		t, err := onnxruntime_go.NewTensor(shape, data)
+		if err != nil {
+			return nil, err
+		}
+		return ortTensorHandle{value: t}, nil
+	}
 )
 
-type ortSession struct {
+type ortTensor interface {
+	Destroy() error
+	raw() any
+}
+
+type ortTensorHandle struct {
+	value onnxruntime_go.Value
+}
+
+func (h ortTensorHandle) Destroy() error { return h.value.Destroy() }
+func (h ortTensorHandle) raw() any       { return h.value }
+
+func ortValues(ts []ortTensor) []onnxruntime_go.Value {
+	vals := make([]onnxruntime_go.Value, len(ts))
+	for i, t := range ts {
+		vals[i] = t.raw().(onnxruntime_go.Value)
+	}
+	return vals
+}
+
+type ortRunner interface {
+	Run(inputs, outputs []ortTensor) error
+	Destroy() error
+}
+
+type ortNativeRunner struct {
 	s *onnxruntime_go.DynamicAdvancedSession
 }
 
+func (r ortNativeRunner) Run(inputs, outputs []ortTensor) error {
+	return r.s.Run(ortValues(inputs), ortValues(outputs))
+}
+
+func (r ortNativeRunner) Destroy() error { return r.s.Destroy() }
+
+type ortSession struct {
+	s ortRunner
+}
+
 func (o *ortSession) Run(input []int64, inShape []int64, output []float32, outShape []int64) error {
-	inTensor, err := onnxruntime_go.NewTensor(inShape, input)
+	inTensor, err := newORTInputTensor(inShape, input)
 	if err != nil {
 		return fmt.Errorf("create input tensor: %w", err)
 	}
 	defer func() { _ = inTensor.Destroy() }()
-	outTensor, err := onnxruntime_go.NewTensor(outShape, output)
+	outTensor, err := newORTOutputTensor(outShape, output)
 	if err != nil {
 		return fmt.Errorf("create output tensor: %w", err)
 	}
 	defer func() { _ = outTensor.Destroy() }()
-	return o.s.Run([]onnxruntime_go.ArbitraryTensor{inTensor}, []onnxruntime_go.ArbitraryTensor{outTensor})
+	return o.s.Run([]ortTensor{inTensor}, []ortTensor{outTensor})
 }
 
 func (o *ortSession) Destroy() error {
@@ -62,5 +114,5 @@ func newORTSession(modelPath string, inputNames, outputNames []string) (onnxSess
 	if err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
 	}
-	return &ortSession{s: session}, nil
+	return &ortSession{s: ortNativeRunner{s: session}}, nil
 }
