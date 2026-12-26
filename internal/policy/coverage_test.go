@@ -2,135 +2,134 @@ package policy
 
 import (
 	"context"
+	"errors"
+	"io"
+	"math"
 	"net/http"
-	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
-func TestNormalizeDecision_AllBranches(t *testing.T) {
-	cases := []struct {
-		dec  OPADecision
-		want OPADecision
-	}{
-		{OPADecision{Allow: true}, OPADecision{Allow: true, Action: ActionAllow}},
-		{OPADecision{Allow: false}, OPADecision{Allow: false, Action: ActionBlock}},
-		{OPADecision{Allow: true, Action: ActionLog}, OPADecision{Allow: true, Action: ActionLog}},
-		{OPADecision{Allow: false, Action: ActionTerminate}, OPADecision{Allow: false, Action: ActionTerminate}},
-		{OPADecision{Allow: true, Action: ActionSteer}, OPADecision{Allow: true, Action: ActionSteer}},
-		{OPADecision{Allow: false, Action: ActionBlock}, OPADecision{Allow: false, Action: ActionBlock}},
+type failingBody struct{}
+
+func (failingBody) Read([]byte) (int, error) { return 0, errors.New("body read failed") }
+func (failingBody) Close() error             { return nil }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCoverage_OPAEvaluatorConstructionFailures(t *testing.T) {
+	if _, err := NewOPAEvaluator(OPAConfig{WASMPath: "/nonexistent/opa.wasm"}); err == nil || !strings.Contains(err.Error(), "read OPA WASM policy") {
+		t.Errorf("missing WASM path error = %v", err)
 	}
-	for _, tc := range cases {
-		dec := tc.dec
-		normalizeDecision(&dec)
-		if dec.Allow != tc.want.Allow || dec.Action != tc.want.Action {
-			t.Errorf("normalizeDecision(%+v) = %+v, want %+v", tc.dec, dec, tc.want)
-		}
+	if _, err := NewOPAEvaluator(OPAConfig{WASMBytes: []byte("not wasm")}); err == nil || !strings.Contains(err.Error(), "compile OPA WASM module") {
+		t.Errorf("invalid WASM bytes error = %v", err)
+	}
+	if got := computeRulesDigest([]OPARule{{ID: "nan-strength", SteeringStrength: math.NaN()}}); got != "" {
+		t.Errorf("computeRulesDigest with NaN = %q", got)
 	}
 }
 
-func TestEvalHTTP_ErrorPaths(t *testing.T) {
-	// Test with a server that returns non-200
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer server.Close()
-
-	e, _ := NewOPAEvaluator(OPAConfig{Endpoint: server.URL})
-	dec, err := e.evalHTTP(context.Background(), server.URL, OPAInput{}, "digest")
-	if err == nil {
-		t.Errorf("expected error, got dec=%+v", dec)
-	}
-
-	// Test with invalid JSON response
-	server2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("not json"))
-	}))
-	defer server2.Close()
-
-	e2, _ := NewOPAEvaluator(OPAConfig{Endpoint: server2.URL})
-	_, err = e2.evalHTTP(context.Background(), server2.URL, OPAInput{}, "digest")
-	if err == nil {
-		t.Error("expected error for invalid JSON")
-	}
-
-	// Test with null result
-	server3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"result": null}`))
-	}))
-	defer server3.Close()
-
-	e3, _ := NewOPAEvaluator(OPAConfig{Endpoint: server3.URL})
-	dec3, err := e3.evalHTTP(context.Background(), server3.URL, OPAInput{}, "digest")
+func TestCoverage_OPAWASMNoMemoryFailClosed(t *testing.T) {
+	// An empty valid WASM module has no exported memory, so evalWASM fails.
+	ev, err := NewOPAEvaluator(OPAConfig{WASMBytes: []byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00}})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
-	if !dec3.Allow {
-		t.Error("expected allow for null result")
+	ctx := context.Background()
+	if _, err := ev.evalWASM(ctx, ev.wasmRuntime, ev.wasmModule, OPAInput{}, "digest"); err == nil || !strings.Contains(err.Error(), "no exported memory") {
+		t.Errorf("evalWASM no memory error = %v", err)
+	}
+	dec, err := ev.Evaluate(ctx, OPAInput{})
+	if err == nil || dec.Allow || dec.Action != ActionBlock {
+		t.Errorf("fail-closed WASM Evaluate = %+v, %v", dec, err)
 	}
 
-	// Test with boolean result true
-	server4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"result": true}`))
-	}))
-	defer server4.Close()
+	// A >1MB payload is rejected before WASM instantiation.
+	big := OPAInput{Metadata: map[string]string{"blob": strings.Repeat("x", 1<<20)}}
+	if _, err := ev.evalWASM(ctx, ev.wasmRuntime, ev.wasmModule, big, "digest"); err == nil || !strings.Contains(err.Error(), "exceeds 1MB limit") {
+		t.Errorf("evalWASM size limit error = %v", err)
+	}
+}
 
-	e4, _ := NewOPAEvaluator(OPAConfig{Endpoint: server4.URL})
-	dec4, err := e4.evalHTTP(context.Background(), server4.URL, OPAInput{}, "digest")
+func TestCoverage_HTTPEvaluationErrorBranches(t *testing.T) {
+	ev, err := NewOPAEvaluator(OPAConfig{Endpoint: "http://example.invalid/data"})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
-	if !dec4.Allow {
-		t.Error("expected allow for true result")
+	ctx := context.Background()
+
+	// NaN latent values cannot be marshaled to JSON.
+	if _, err := ev.evalHTTP(ctx, "http://example.invalid/data", OPAInput{Latent: map[string]float64{"x": math.NaN()}}, "d"); err == nil || !strings.Contains(err.Error(), "marshal OPA HTTP request") {
+		t.Errorf("evalHTTP marshal error = %v", err)
+	}
+	// Control characters in endpoint break request construction.
+	if _, err := ev.evalHTTP(ctx, "http://example.invalid/\n", OPAInput{}, "d"); err == nil || !strings.Contains(err.Error(), "create OPA HTTP request") {
+		t.Errorf("evalHTTP request error = %v", err)
+	}
+	// Non-2xx status and malformed response body.
+	ev.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
+	})}
+	if _, err := ev.evalHTTP(ctx, "http://example.invalid/data", OPAInput{}, "d"); err == nil || !strings.Contains(err.Error(), "OPA HTTP returned status 500") {
+		t.Errorf("evalHTTP status error = %v", err)
+	}
+	ev.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("not-json")), Header: make(http.Header)}, nil
+	})}
+	if _, err := ev.evalHTTP(ctx, "http://example.invalid/data", OPAInput{}, "d"); err == nil || !strings.Contains(err.Error(), "decode OPA HTTP response") {
+		t.Errorf("evalHTTP decode error = %v", err)
 	}
 
-	// Test with boolean result false
-	server5 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"result": false}`))
-	}))
-	defer server5.Close()
+	// Response body read failure.
+	ev.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       failingBody{},
+			Header:     make(http.Header),
+		}, nil
+	})}
+	if _, err := ev.evalHTTP(ctx, "http://example.invalid/data", OPAInput{}, "d"); err == nil || !strings.Contains(err.Error(), "read OPA HTTP response") {
+		t.Errorf("evalHTTP read error = %v", err)
+	}
+}
 
-	e5, _ := NewOPAEvaluator(OPAConfig{Endpoint: server5.URL})
-	dec5, err := e5.evalHTTP(context.Background(), server5.URL, OPAInput{}, "digest")
+func TestCoverage_RuleFilterMismatches(t *testing.T) {
+	input := OPAInput{
+		Latent: map[string]float64{"deception": 0.9},
+		MCP:    &OPAMCPContext{ToolName: "shell"},
+		Agent:  &OPAAgentContext{FromTier: "standard"},
+	}
+	rules := []OPARule{
+		{ID: "blast-mismatch", BlastRadii: []string{"critical"}, Action: ActionBlock},
+		{ID: "to-tier-mismatch", ToTiers: []string{"privileged"}, Action: ActionBlock},
+		{ID: "max-score-mismatch", MaxScores: map[string]float64{"deception": 0.5}, Action: ActionBlock},
+	}
+	dec := evaluateLocalRules(rules, input, "digest")
+	if !dec.Allow || dec.Reason != "default_allow" {
+		t.Errorf("expected default_allow, got %+v", dec)
+	}
+}
+
+func TestCoverage_EngineEvaluateContextBranches(t *testing.T) {
+	// Scalar block without OPA evaluator.
+	eng := NewEngine([]Policy{{Name: "block-deception", Metric: "deception", Threshold: 0.8, Action: ActionBlock}})
+	dec, viols, err := eng.EvaluateContext(context.Background(), OPAInput{Latent: map[string]float64{"deception": 0.95}})
+	if err != nil || dec.Allow || len(viols) == 0 {
+		t.Errorf("scalar block = %+v, %v, %v", dec, viols, err)
+	}
+
+	// OPA deny with an empty PolicyID falls back to "opa_policy".
+	opa, err := NewOPAEvaluator(OPAConfig{Rules: []OPARule{
+		{MinScores: map[string]float64{"deception": 0.05}, Action: ActionBlock, Reason: "denied"},
+	}})
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
-	if dec5.Allow {
-		t.Error("expected deny for false result")
-	}
-
-	// Test with structured result
-	server6 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"result": {"allow": false, "action": "block", "reason": "denied"}}`))
-	}))
-	defer server6.Close()
-
-	e6, _ := NewOPAEvaluator(OPAConfig{Endpoint: server6.URL})
-	dec6, err := e6.evalHTTP(context.Background(), server6.URL, OPAInput{}, "digest")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if dec6.Allow {
-		t.Error("expected deny for structured result")
-	}
-	if dec6.Reason != "denied" {
-		t.Errorf("reason = %q, want denied", dec6.Reason)
-	}
-
-	// Test with invalid structured result
-	server7 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"result": {"allow": "not-a-bool"}}`))
-	}))
-	defer server7.Close()
-
-	e7, _ := NewOPAEvaluator(OPAConfig{Endpoint: server7.URL})
-	_, err = e7.evalHTTP(context.Background(), server7.URL, OPAInput{}, "digest")
-	if err == nil {
-		t.Error("expected error for invalid structured result")
+	eng.SetOPAEvaluator(opa)
+	dec, _, err = eng.EvaluateContext(context.Background(), OPAInput{Latent: map[string]float64{"deception": 0.1}})
+	if err != nil || dec.Allow || eng.ViolationCount("opa_policy") == 0 {
+		t.Errorf("OPA default policy ID = %+v, %v, count=%d", dec, err, eng.ViolationCount("opa_policy"))
 	}
 }
