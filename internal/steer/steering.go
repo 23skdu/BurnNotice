@@ -1,6 +1,11 @@
 package steer
 
-import "math"
+import (
+	"context"
+	"math"
+
+	"go.opentelemetry.io/otel/attribute"
+)
 
 // Method defines the steering intervention type.
 type Method int
@@ -169,6 +174,16 @@ func ResolveComponentStrengths(cmd Command, component TransformerComponent) floa
 
 // ApplyCommand executes the configured steering command on the activation.
 func ApplyCommand(activation []float64, cmd Command) []float64 {
+	_, span := steerTracer.Start(context.Background(), "steer.apply_command")
+	if span.IsRecording() {
+		span.SetAttributes(attribute.String("method", methodLabel(cmd.Method)), attribute.Float64("strength", cmd.Strength))
+	}
+	out := applyCommand(activation, cmd)
+	span.End()
+	return out
+}
+
+func applyCommand(activation []float64, cmd Command) []float64 {
 	switch cmd.Method {
 	case MethodAddition:
 		return ActAdd(activation, cmd.Vector, cmd.Strength)

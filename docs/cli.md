@@ -582,7 +582,7 @@ PORT=9090 ./bin/dashboard
 | `/alerts` | `GET` | Alert history page |
 | `/job/{id}/cancel` | `POST` | Cancel a profiling job and broadcast SSE event |
 | `/sse` | `GET` | Server-Sent Events (SSE) real-time event stream |
-| `/metrics` | `GET` | Prometheus metrics endpoint (55+ metrics) |
+| `/metrics` | `GET` | Prometheus metrics endpoint (66 metrics) |
 | `/api/score` | `POST` | Score an activation/prompt through sanitizer, shield, scorer, and policy engine |
 | `/api/compliance/report` | `GET` | Compliance report (`?format=pdf` for PDF, otherwise JSON) |
 | `/api/approvals` | `GET`, `POST` | List pending approval requests or create a new request |

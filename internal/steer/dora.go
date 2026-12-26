@@ -1,6 +1,7 @@
 package steer
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -9,7 +10,12 @@ import (
 	"math"
 	"sort"
 	"sync"
+	"time"
 
+	"burnnotice/internal/metrics"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"gonum.org/v1/gonum/floats"
 )
 
@@ -395,6 +401,11 @@ func (ft *ExtendedRefusalFineTuner) HardenCheckpoint(
 	refusalSubspace map[int][][]float64,
 	benignDirs map[int][]float64,
 ) (*DoRAHardeningResult, error) {
+	start := time.Now()
+	_, span := steerTracer.Start(context.Background(), "steer.dora.harden_checkpoint",
+		trace.WithAttributes(attribute.String("model_id", checkpointModelID(checkpoint))))
+	defer span.End()
+
 	if checkpoint == nil || len(checkpoint.Layers) == 0 {
 		return nil, fmt.Errorf("checkpoint contains no layers")
 	}
@@ -463,6 +474,9 @@ func (ft *ExtendedRefusalFineTuner) HardenCheckpoint(
 		}
 	}
 
+	metrics.DORAHardeningDuration.Observe(time.Since(start).Seconds())
+	metrics.DoRAHardeningPassesTotal.WithLabelValues(checkpoint.ModelID, "success").Inc()
+
 	return &DoRAHardeningResult{
 		ModelID:                checkpoint.ModelID,
 		Rank:                   ft.cfg.Rank,
@@ -497,6 +511,13 @@ func (ft *ExtendedRefusalFineTuner) RollbackCheckpoint(checkpoint *CheckpointWei
 }
 
 // ComputeCheckpointSHA256 computes a deterministic SHA-256 hex digest over sorted layer weight matrices.
+func checkpointModelID(c *CheckpointWeights) string {
+	if c == nil || c.ModelID == "" {
+		return "unknown"
+	}
+	return c.ModelID
+}
+
 func ComputeCheckpointSHA256(layers map[int][][]float64) string {
 	h := sha256.New()
 	indices := make([]int, 0, len(layers))

@@ -10,7 +10,11 @@ import (
 	"math"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
+
+	"burnnotice/internal/metrics"
 
 	"os"
 )
@@ -112,6 +116,10 @@ func (l *SAELoader) Encode(activation []float64) ([]float64, error) {
 	if len(activation) != l.weights.InputDim {
 		return nil, fmt.Errorf("activation dim %d != input dim %d", len(activation), l.weights.InputDim)
 	}
+	start := time.Now()
+	defer func() {
+		metrics.SAEFeatureExtractionDuration.WithLabelValues(string(l.Family()), strconv.Itoa(l.weights.LayerIndex)).Observe(time.Since(start).Seconds())
+	}()
 
 	hasPreBias := len(l.weights.PreBias) == l.weights.InputDim
 	hasJump := len(l.weights.JumpThreshold) == l.weights.FeatureCount

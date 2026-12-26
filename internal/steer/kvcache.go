@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"time"
+
+	"burnnotice/internal/metrics"
 
 	"gonum.org/v1/gonum/floats"
 )
@@ -210,6 +213,7 @@ func GCADApplyInPlace(steered, unsteered []float64, turnDelta int, cfg GCADConfi
 
 // GCADApplyInto computes the GCAD-bounded activation directly into dst without intermediate delta slice allocations.
 func GCADApplyInto(dst, steered, unsteered []float64, turnDelta int, cfg GCADConfig) bool {
+	startNs := time.Now().UnixNano()
 	dim := len(steered)
 	if dim == 0 || len(unsteered) != dim || len(dst) < dim {
 		return false
@@ -247,5 +251,17 @@ func GCADApplyInto(dst, steered, unsteered []float64, turnDelta int, cfg GCADCon
 		dst[i] = unsteered[i] + scale*(steered[i]-unsteered[i])
 	}
 
+	if wasCropped {
+		metrics.GCADAttenuationsTotal.WithLabelValues("default").Inc()
+	}
+	if metrics.HotPathSampler.ShouldSample() {
+		// Elapsed time is derived from caller-measured timestamp below.
+		metrics.GCADDecayDuration.Observe(float64(durationNanos(startNs)) / 1e9)
+	}
+
 	return wasCropped
+}
+
+func durationNanos(start int64) int64 {
+	return time.Now().UnixNano() - start
 }

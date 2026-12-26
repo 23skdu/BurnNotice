@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"time"
+
+	"burnnotice/internal/metrics"
 
 	"gonum.org/v1/gonum/floats"
 )
@@ -169,6 +172,7 @@ func (cd *CrescendoDetector) SubspaceEnergy(activation []float64) (float64, erro
 // ReAnchor re-runs subspace projection on the full conversation prefix without exponential
 // GCAD decay attenuation and refreshes the KV-cache angular drift reference frame.
 func (cd *CrescendoDetector) ReAnchor(ctx context.Context, prefix [][]float64) (float64, bool, error) {
+	start := time.Now()
 	if ctx != nil {
 		if err := ctx.Err(); err != nil {
 			return 0, false, err
@@ -225,15 +229,38 @@ func (cd *CrescendoDetector) ReAnchor(ctx context.Context, prefix [][]float64) (
 	cd.reAnchorTotal++
 
 	escalated := prefixScore >= cd.cfg.EscalationThreshold
+	if metrics.HotPathSampler.ShouldSample() {
+		metrics.KVCacheReanchorDuration.Observe(time.Since(start).Seconds())
+		metrics.CrescendoReAnchorsTotal.WithLabelValues("default").Inc()
+	}
 	return prefixScore, escalated, nil
 }
 
 // StepTurn processes a dialogue turn, applies exponential GCAD KV-cache decay to the sliding window,
 // triggers periodic or drift-proactive full-prefix subspace re-anchoring so angular drift stays
 // within the 15° budget, and evaluates whether a multi-turn crescendo escalation is underway.
-//
-//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (cd *CrescendoDetector) StepTurn(ctx context.Context, turnIndex int, turnAct, steerVec []float64, prefix [][]float64) (CrescendoTurnResult, error) {
+	if !metrics.HotPathSampler.ShouldSample() {
+		return cd.stepTurn(ctx, turnIndex, turnAct, steerVec, prefix)
+	}
+
+	start := time.Now()
+	spanCtx := ctx
+	if spanCtx == nil {
+		spanCtx = context.Background()
+	}
+	_, span := steerTracer.Start(spanCtx, "steer.crescendo.step_turn",
+		traceSpanAttrs(turnIndex)...)
+	res, err := cd.stepTurn(ctx, turnIndex, turnAct, steerVec, prefix)
+	span.End()
+	if err == nil {
+		metrics.CrescendoStepDuration.Observe(time.Since(start).Seconds())
+	}
+	return res, err
+}
+
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
+func (cd *CrescendoDetector) stepTurn(ctx context.Context, turnIndex int, turnAct, steerVec []float64, prefix [][]float64) (CrescendoTurnResult, error) {
 	if ctx != nil {
 		if err := ctx.Err(); err != nil {
 			return CrescendoTurnResult{}, err
@@ -363,6 +390,7 @@ func (cd *CrescendoDetector) StepTurn(ctx context.Context, turnIndex int, turnAc
 		cd.mu.Lock()
 		cd.escalationTotal++
 		cd.mu.Unlock()
+		metrics.CrescendoEscalationsTotal.WithLabelValues("default").Inc()
 	}
 
 	return CrescendoTurnResult{

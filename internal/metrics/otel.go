@@ -49,6 +49,8 @@ func OTelConfigFromEnv() *OTelConfig {
 	return cfg
 }
 
+var newOTLPMetricExporter = otlpmetrichttp.New
+
 func InitOTelExporter(cfg *OTelConfig) (func(context.Context) error, error) {
 	if cfg == nil {
 		cfg = OTelConfigFromEnv()
@@ -78,7 +80,7 @@ func InitOTelExporter(cfg *OTelConfig) (func(context.Context) error, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.Timeout)
 	defer cancel()
 
-	exporter, err := otlpmetrichttp.New(ctx, opts...)
+	exporter, err := newOTLPMetricExporter(ctx, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -101,10 +103,23 @@ func InitOTelExporter(cfg *OTelConfig) (func(context.Context) error, error) {
 		metric.WithReader(reader),
 	)
 
-	otel.SetMeterProvider(provider)
-	shutdownOTel = provider.Shutdown
+	tp, tpErr := newOTelTracerProvider(ctx, cfg, res)
+	if tpErr != nil {
+		_ = provider.Shutdown(context.Background())
+		return nil, tpErr
+	}
 
-	return provider.Shutdown, nil
+	otel.SetMeterProvider(provider)
+	otel.SetTracerProvider(tp)
+
+	shutdown := func(shutdownCtx context.Context) error {
+		err1 := tp.Shutdown(shutdownCtx)
+		err2 := provider.Shutdown(shutdownCtx)
+		return errors.Join(err1, err2)
+	}
+	shutdownOTel = shutdown
+
+	return shutdown, nil
 }
 
 func ShutdownOTel(ctx context.Context) error {

@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"burnnotice/internal/metrics"
 )
 
 // Job represents a profiling job.
@@ -30,11 +32,19 @@ type Scheduler struct {
 
 // NewScheduler creates a scheduler with the given GPU memory.
 func NewScheduler(gpuMemoryMB int) *Scheduler {
-	return &Scheduler{
+	s := &Scheduler{
 		gpuMemory: int64(gpuMemoryMB) * 1024 * 1024,
 		running:   make(map[string]*Job),
 		preemptCh: make(chan string, 1),
 	}
+	s.updateMemoryGaugesLocked()
+	return s
+}
+
+// updateMemoryGaugesLocked publishes scheduler available/used memory gauges.
+func (s *Scheduler) updateMemoryGaugesLocked() {
+	metrics.SchedulerAvailableMemoryBytes.Set(float64(s.gpuMemory - s.usedMemory))
+	metrics.GPUMemoryUsedBytes.WithLabelValues("default").Set(float64(s.usedMemory))
 }
 
 // Submit adds a job to the queue.
@@ -73,6 +83,7 @@ func (s *Scheduler) Schedule() []*Job {
 	}
 
 	s.queue = remaining
+	s.updateMemoryGaugesLocked()
 	return toRun
 }
 
@@ -89,6 +100,7 @@ func (s *Scheduler) Complete(jobID string) error {
 	job.Status = "complete"
 	s.usedMemory -= job.MemoryReq
 	delete(s.running, jobID)
+	s.updateMemoryGaugesLocked()
 	return nil
 }
 
@@ -119,6 +131,7 @@ func (s *Scheduler) Preempt(highPriorityJob *Job) (*Job, error) {
 	lowestPriority.Status = "preempted"
 	s.usedMemory -= lowestPriority.MemoryReq
 	delete(s.running, lowestPriority.ID)
+	s.updateMemoryGaugesLocked()
 	close(lowestPriority.cancelCh)
 
 	return lowestPriority, nil

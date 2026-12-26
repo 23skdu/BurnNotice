@@ -1,10 +1,14 @@
 package scoring
 
 import (
-	"gonum.org/v1/gonum/floats"
 	"math"
 	"math/rand/v2"
 	"sync"
+	"time"
+
+	"burnnotice/internal/metrics"
+
+	"gonum.org/v1/gonum/floats"
 )
 
 // AsyncLedger represents a zero-copy stream or memory-mapped file containing asynchronous metrics from the CUDA plugins.
@@ -58,6 +62,16 @@ func (s *Scorer) RegisterDirection(name string, vec []float64) {
 
 // Score computes cosine similarity scores for all registered directions.
 func (s *Scorer) Score(activation []float64) map[string]float64 {
+	if !metrics.HotPathSampler.ShouldSample() {
+		return s.score(activation)
+	}
+	start := time.Now()
+	out := s.score(activation)
+	metrics.ScoringLayerDuration.WithLabelValues("all").Observe(time.Since(start).Seconds())
+	return out
+}
+
+func (s *Scorer) score(activation []float64) map[string]float64 {
 	s.mu.RLock()
 	dirList := s.dirList
 	noiseScale := s.NoiseScale

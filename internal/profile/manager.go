@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"burnnotice/internal/metrics"
 )
 
 // JobStatus represents the current state of a profiling job.
@@ -25,17 +27,18 @@ const (
 
 // Job represents a single profiling task.
 type Job struct {
-	ID        string
-	ModelID   string
-	Status    JobStatus
-	Progress  float64
-	Total     int
-	Completed int
-	Err       error
-	ctx       context.Context
-	cancel    context.CancelFunc
-	cancelled bool
-	mu        sync.Mutex
+	ID         string
+	ModelID    string
+	Status     JobStatus
+	Progress   float64
+	Total      int
+	Completed  int
+	Err        error
+	ctx        context.Context
+	cancel     context.CancelFunc
+	cancelled  bool
+	mu         sync.Mutex
+	enqueuedAt time.Time
 }
 
 // Cancel stops the job. Cancellation is sticky: if the job's context has not
@@ -88,6 +91,10 @@ func (pm *Manager) Start(handler func(*Job) error) {
 		go func() {
 			defer pm.wg.Done()
 			for job := range pm.jobChan {
+				metrics.ProfileQueueDepth.Set(float64(len(pm.jobChan)))
+				if !job.enqueuedAt.IsZero() {
+					metrics.ProfileJobQueueWaitDuration.Observe(time.Since(job.enqueuedAt).Seconds())
+				}
 				pm.executeJob(job, handler)
 			}
 		}()
@@ -101,8 +108,10 @@ func (pm *Manager) Submit(job *Job) {
 
 	job.Status = StatusQueued
 	job.Progress = 0
+	job.enqueuedAt = time.Now()
 	pm.jobs[job.ID] = job
 	pm.jobChan <- job
+	metrics.ProfileQueueDepth.Set(float64(len(pm.jobChan)))
 }
 
 // GetJob returns a job by ID.

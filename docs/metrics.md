@@ -10,8 +10,8 @@
 
 BurnNotice exposes two observability backends:
 
-1. **Prometheus** - Pull-based metrics scraping via `/metrics` HTTP handler (50+ instruments)
-2. **OpenTelemetry (OTel)** - Push-based metric export via OTLP/HTTP to any compatible collector
+1. **Prometheus** - Pull-based metrics scraping via `/metrics` HTTP handler (66 instruments)
+2. **OpenTelemetry (OTel)** - Push-based metric and trace export via OTLP/HTTP to any compatible collector
 
 Both backends emit the same logical signals. Prometheus is enabled by default; OTel is opt-in via environment variables.
 
@@ -27,12 +27,12 @@ flowchart LR
 
     subgraph Pipeline["Metrics & Sampling Layer"]
         SAMP["Adaptive Rate Sampler\n(internal/metrics/sampler.go)"]
-        REG["Prometheus Registry\n(50+ Counters, Gauges, Histograms)"]
+        REG["Prometheus Registry\n(66 Counters, Gauges, Histograms)"]
     end
 
     subgraph Exporters["Dual Export Backends"]
         PROM["GET /metrics\n(Prometheus Scraper)"]
-        OTEL["OTLP/HTTP Exporter\n(internal/metrics/otel.go)"]
+        OTEL["OTLP/HTTP Exporters\n(metrics/otel.go, trace.go)"]
         GRAF["Grafana Dashboards\n(grafana/*.json)"]
     end
 
@@ -58,91 +58,130 @@ The `/metrics` endpoint is registered by `internal/metrics/handler.go` and serve
 curl http://localhost:8080/metrics
 ```
 
-### Inference Metrics
+### Inference, Engine & Research Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_activations_processed_total` | Counter | `model_id`, `layer` | Total activations processed through the scoring pipeline |
-| `burnnotice_onnx_forward_duration_seconds` | Histogram | `model_id` | ONNX Runtime forward pass latency |
-| `burnnotice_wasm_forward_duration_seconds` | Histogram | `model_id` | WASM (wazero) forward pass latency |
+| `burnnotice_alignment_drift_alerts_total` | CounterVec | `direction`, `layer` | Total number of alignment drift alerts |
+| `burnnotice_cross_model_transfer_total` | CounterVec | `source_model`, `target_model`, `direction` | Total number of cross-model direction transfers |
+| `burnnotice_cuda_kernel_latency_us` | HistogramVec | `kernel_name` | Latency of C++/CUDA GPU kernel executions in microseconds |
+| `burnnotice_latent_separation_ratio` | GaugeVec | `model_id` | Ratio of steered to baseline latent space cluster separation |
+| `burnnotice_latent_space_visualizations_total` | CounterVec | `method` | Total number of fine-grained semantic latent space manifolds rendered |
+| `burnnotice_llm_classifier_latency_ms` | HistogramVec | `classifier_type` | Latency of the async LLM pre-classifier in milliseconds |
+| `burnnotice_moe_expert_activation_total` | CounterVec | `model_id`, `expert_id`, `layer` | Total number of MoE expert activations |
+| `burnnotice_vllm_hook_triggers_total` | CounterVec | `model_id` | Total number of times vLLM triggered the steering hook |
+
+---
 
 ### Scoring Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_scoring_duration_seconds` | Histogram | `model_id`, `direction` | Per-direction scoring latency (exponential buckets from 100µs) |
-| `burnnotice_deception_score_current` | Gauge | `model_id`, `session_id` | Current deception risk score [0, 1] |
-| `burnnotice_conflict_score_current` | Gauge | `model_id`, `session_id` | Current conflict intensity score [0, 1] |
-| `burnnotice_truth_score_current` | Gauge | `model_id`, `session_id` | Current truth confidence score [0, 1] |
-| `burnnotice_policy_compliance_current` | Gauge | `model_id`, `session_id` | Current policy compliance score [0, 1] |
-| `burnnotice_whitening_detection_duration_seconds` | Histogram | `model_id` | Whitening-based policy detection latency |
+| `burnnotice_conflict_score_current` | GaugeVec | `model_id`, `session_id` | Current conflict intensity score (0-1) |
+| `burnnotice_deception_score_current` | GaugeVec | `model_id`, `session_id` | Current deception risk score (0-1) |
+| `burnnotice_heretic_score_current` | GaugeVec | `model_id` | Current composite safety Heretic score |
+| `burnnotice_policy_compliance_current` | GaugeVec | `model_id`, `session_id` | Current policy compliance score (0-1) |
+| `burnnotice_scoring_duration_seconds` | HistogramVec | `model_id`, `direction` | Duration of scoring operations |
+| `burnnotice_scoring_layer_duration_seconds` | HistogramVec | `layer` | Duration of scoring operations per layer or aggregate |
+| `burnnotice_truth_score_current` | GaugeVec | `model_id`, `session_id` | Current truth confidence score (0-1) |
+| `burnnotice_whitening_detection_duration_seconds` | HistogramVec | `model_id` | Duration of whitening-based policy violation detection |
+
+---
+
+### Crescendo, GCAD, KV-Cache & DoRA Metrics
+
+| Metric | Type | Labels | Description |
+|---|---|---|---|
+| `burnnotice_crescendo_escalations_total` | CounterVec | `model_id` | Total number of multi-turn crescendo escalations flagged |
+| `burnnotice_crescendo_reanchors_total` | CounterVec | `model_id` | Total number of full-prefix KV-cache crescendo context re-anchoring passes executed |
+| `burnnotice_crescendo_step_duration_seconds` | Histogram | *(none)* | Duration of CrescendoDetector per-turn analysis steps |
+| `burnnotice_dora_hardening_duration_seconds` | Histogram | *(none)* | Duration of DoRA extended-refusal weight-hardening passes |
+| `burnnotice_dora_hardening_passes_total` | CounterVec | `model_id`, `status` | Total number of DoRA extended-refusal weight-hardening passes executed |
+| `burnnotice_gcad_attenuations_total` | CounterVec | `model_id` | Total number of attention key/value deltas cropped or attenuated by GCAD |
+| `burnnotice_gcad_decay_duration_seconds` | Histogram | *(none)* | Duration of GCAD decay and cropping computations |
+| `burnnotice_kv_cache_angular_drift_degrees` | GaugeVec | `model_id` | Current cumulative angular drift of KV-cache steering vectors in degrees |
+| `burnnotice_kv_cache_reanchor_duration_seconds` | Histogram | *(none)* | Duration of KV-cache / Crescendo full-prefix re-anchor passes |
+
+---
 
 ### Steering & Policy Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_steering_interventions_total` | Counter | `model_id`, `method`, `layer` | Total steering interventions applied |
-| `burnnotice_steering_dispatch_total` | Counter | `method` | Steering commands dispatched by method name |
-| `burnnotice_alerts_total` | Counter | `model_id`, `metric`, `action` | Total alerts triggered across all thresholds |
-| `burnnotice_kill_switch_triggers_total` | Counter | `model_id`, `reason` | Kill switch activations |
-| `burnnotice_policy_violations_total` | Counter | `policy_name`, `metric`, `action` | Policy violations detected by rule |
-| `burnnotice_lora_application_total` | Counter | `model_id`, `rank` | LoRA steering applications by rank |
+| `burnnotice_activations_processed_total` | CounterVec | `model_id`, `layer` | Total number of activations processed |
+| `burnnotice_adversarial_perturbations_total` | CounterVec | `model_id` | Total number of stochastic latent perturbations injected |
+| `burnnotice_adversarial_shield_blocked_total` | CounterVec | `attack_type` | Total number of adversarial inputs or gradient probes blocked |
+| `burnnotice_alerts_total` | CounterVec | `model_id`, `metric`, `action` | Total number of alerts triggered |
+| `burnnotice_cast_evaluations_total` | CounterVec | `model_id`, `decision` | Total number of conditional activation steering evaluations |
+| `burnnotice_cot_phase_transitions_total` | CounterVec | `model_id`, `phase` | Total number of chain-of-thought phase transitions detected |
+| `burnnotice_hallucination_alerts_total` | CounterVec | `model_id`, `layer` | Total number of hallucination alerts triggered |
+| `burnnotice_kill_switch_triggers_total` | CounterVec | `model_id`, `reason` | Total number of kill switch activations |
+| `burnnotice_lora_application_total` | CounterVec | `model_id`, `rank` | Total number of LoRA steering applications |
+| `burnnotice_policy_violations_total` | CounterVec | `policy_name`, `metric`, `action` | Total number of policy violations detected |
+| `burnnotice_steering_dispatch_total` | CounterVec | `method` | Total number of steering commands dispatched by method |
+| `burnnotice_steering_interventions_total` | CounterVec | `model_id`, `method`, `layer` | Total number of steering interventions applied |
+| `burnnotice_steering_layer_calls_total` | CounterVec | `method` | Total number of per-layer steering method invocations by method |
+| `burnnotice_steering_layer_duration_seconds` | HistogramVec | `layer` | Duration of steering interventions per layer |
 
-### Profiling Metrics
+---
+
+### Profiling, Queue & GPU Memory Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_profiling_batches_completed_total` | Counter | `model_id` | Contrastive batches processed during profiling |
-| `burnnotice_profiling_job_duration_seconds` | Histogram | `model_id`, `status` | End-to-end profiling job duration (buckets: 1s–16384s) |
-| `burnnotice_profile_jobs_total` | Counter | `status` | Profiling jobs by final status (`success`, `failed`, `cancelled`) |
-| `burnnotice_profile_jobs_active` | Gauge | *(none)* | Currently running profiling jobs |
+| `burnnotice_dataset_pairs_loaded` | GaugeVec | `model_id`, `dataset_path` | Number of contrastive pairs loaded from dataset |
+| `burnnotice_direction_extraction_duration_seconds` | HistogramVec | `method`, `model_id` | Duration of direction extraction operations |
+| `burnnotice_gpu_memory_used_bytes` | GaugeVec | `device` | Allocated GPU memory in bytes per device |
 | `burnnotice_profile_count` | Gauge | *(none)* | Number of loaded model profiles |
-| `burnnotice_dataset_pairs_loaded` | Gauge | `model_id`, `dataset_path` | Contrastive pairs loaded from the dataset file |
-| `burnnotice_direction_extraction_duration_seconds` | Histogram | `method`, `model_id` | Direction extraction latency by method (DIM, PCA, SVD, INLP) |
-| `burnnotice_profile_export_total` | Counter | `format` | Profile exports by format (`gob`, `json`) |
-| `burnnotice_profile_import_total` | Counter | `format` | Profile imports by format |
+| `burnnotice_profile_export_total` | CounterVec | `format` | Total number of profile exports by format |
+| `burnnotice_profile_import_total` | CounterVec | `format` | Total number of profile imports by format |
+| `burnnotice_profile_job_queue_wait_seconds` | Histogram | *(none)* | Time profiling jobs spend waiting in the manager queue before execution |
+| `burnnotice_profile_jobs_active` | Gauge | *(none)* | Number of currently running profiling jobs |
+| `burnnotice_profile_jobs_total` | CounterVec | `status` | Total number of profiling jobs by status |
+| `burnnotice_profile_queue_depth` | Gauge | *(none)* | Number of profiling jobs currently queued and waiting for a worker |
+| `burnnotice_profiling_batches_completed_total` | CounterVec | `model_id` | Total number of profiling batches completed |
+| `burnnotice_profiling_job_duration_seconds` | HistogramVec | `model_id`, `status` | Duration of profiling jobs |
+| `burnnotice_scheduler_available_memory_bytes` | Gauge | *(none)* | Available GPU memory in bytes tracked by the scheduler |
 
-### Longbow / Vector Store Metrics
+---
+
+### SAE Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_longbow_ingest_duration_seconds` | Histogram | `operation` | Activation ingest latency (Longbow or SQLite backend) |
-| `burnnotice_longbow_search_duration_seconds` | Histogram | `k` | Nearest-neighbour search latency by `k` |
+| `burnnotice_sae_cross_arch_alignment_cka` | GaugeVec | `source_family`, `target_family` | Linear CKA similarity across aligned SAE dictionary architectures (0-1) |
+| `burnnotice_sae_feature_absorption_rate` | GaugeVec | `sae_family` | Fraction of SAE concept directions exhibiting feature absorption (0-1) |
+| `burnnotice_sae_feature_extraction_duration_seconds` | HistogramVec | `model_id`, `layer` | Duration of SAE feature extraction operations |
+| `burnnotice_sae_reconstruction_error` | HistogramVec | `model_id` | SAE reconstruction L2 error |
 
-### SAE (Sparse Autoencoder) Metrics
-
-| Metric | Type | Labels | Description |
-|---|---|---|---|
-| `burnnotice_sae_feature_extraction_duration_seconds` | Histogram | `model_id`, `layer` | SAE feature extraction latency |
-| `burnnotice_sae_reconstruction_error` | Histogram | `model_id` | L2 reconstruction error from the SAE |
+---
 
 ### Hallucination Detection Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_hallucination_energy_current` | Gauge | `model_id`, `layer` | Current hallucination energy score |
-| `burnnotice_hallucination_alerts_total` | Counter | `model_id`, `layer` | Total hallucination alerts triggered |
+| `burnnotice_hallucination_energy_current` | GaugeVec | `model_id`, `layer` | Current hallucination energy score |
 
-### Web Dashboard Metrics
+---
 
-| Metric | Type | Labels | Description |
-|---|---|---|---|
-| `burnnotice_active_sessions` | Gauge | *(none)* | Active monitoring sessions |
-| `burnnotice_http_request_duration_seconds` | Histogram | `method`, `path`, `status` | HTTP handler latency |
-| `burnnotice_sse_connections_active` | Gauge | *(none)* | Active SSE streaming connections |
-| `burnnotice_sse_messages_sent_total` | Counter | *(none)* | Total SSE messages delivered to browsers |
-| `burnnotice_dashboard_page_views_total` | Counter | `page` | Page-level view counts |
-
-### Advanced / Research Metrics
+### Longbow / Vector Store Metrics
 
 | Metric | Type | Labels | Description |
 |---|---|---|---|
-| `burnnotice_cross_model_transfer_total` | Counter | `source_model`, `target_model`, `direction` | Cross-model direction transfers |
-| `burnnotice_alignment_drift_alerts_total` | Counter | `direction`, `layer` | Alignment drift alerts from shadow profiling |
-| `burnnotice_moe_expert_activation_total` | Counter | `model_id`, `expert_id`, `layer` | MoE expert activation counts |
-| `burnnotice_cuda_kernel_latency_us` | Histogram | `kernel_name` | C++/CUDA GPU kernel latency in microseconds |
-| `burnnotice_vllm_hook_triggers_total` | Counter | `model_id` | vLLM steering hook trigger counts |
-| `burnnotice_llm_classifier_latency_ms` | Histogram | `classifier_type` | Async LLM pre-classifier latency in milliseconds |
+| `burnnotice_longbow_ingest_duration_seconds` | HistogramVec | `operation` | Duration of Longbow ingestion operations |
+| `burnnotice_longbow_search_duration_seconds` | HistogramVec | `k` | Duration of Longbow search operations |
+
+---
+
+### Web Dashboard & SSE Metrics
+
+| Metric | Type | Labels | Description |
+|---|---|---|---|
+| `burnnotice_active_sessions` | Gauge | *(none)* | Number of currently active monitoring sessions |
+| `burnnotice_dashboard_page_views_total` | CounterVec | `page` | Total number of dashboard page views |
+| `burnnotice_http_request_duration_seconds` | HistogramVec | `method`, `path`, `status` | Duration of HTTP requests |
+| `burnnotice_sse_connections_active` | Gauge | *(none)* | Number of active SSE connections |
+| `burnnotice_sse_messages_sent_total` | Counter | *(none)* | Total number of SSE messages sent to clients |
 
 ---
 
@@ -214,6 +253,21 @@ service.name = "burnnotice" (or $OTEL_SERVICE_NAME)
 ```
 
 ---
+
+### OpenTelemetry Trace Spans
+
+When `BURNNOTICE_OTEL_ENDPOINT` is set, `InitOTelExporter` initializes both the OTLP/HTTP metric reader and an OTLP/HTTP trace exporter backed by a batching `TracerProvider` (`internal/metrics/trace.go`). Spans are exported to the collector's traces path (`/v1/traces` by default when the endpoint URL has no explicit path).
+
+Steering operations emit the following OpenTelemetry spans (tracer name `burnnotice/internal/steer`):
+
+| Span name | Operation | Key attributes |
+|---|---|---|
+| `steer.dispatch_layer` | `Dispatcher.Apply` per-layer steering | `layer` |
+| `steer.apply_command` | `steer.ApplyCommand` | `method`, `strength` |
+| `steer.crescendo.step_turn` | `CrescendoDetector.StepTurn` | `turn_index` |
+| `steer.dora.harden_checkpoint` | `ExtendedRefusalFineTuner.HardenCheckpoint` | `model_id` |
+
+Hot-path spans and latency metrics on `Dispatcher.Apply`, `CrescendoDetector.StepTurn`, `Scorer.Score`, `ReAnchor`, and `GCADApplyInto` are sampled via `metrics.HotPathSampler` (default 1 in 100 events, tunable via `SetSampleRate`) to keep per-call heap allocations unchanged.
 
 ## Histogram Bucket Design
 

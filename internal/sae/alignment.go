@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+
+	"burnnotice/internal/metrics"
 )
 
 // FeatureAbsorptionMetric quantifies feature absorption for a single semantic concept probe.
@@ -285,6 +287,7 @@ func AnalyzeFeatureAbsorption(
 		absRate = float64(absorbedConcepts) / float64(numConcepts)
 	}
 
+	metrics.SAEFeatureAbsorptionRate.WithLabelValues(string(dict.Family())).Set(absRate)
 	return &FeatureAbsorptionReport{
 		Family:                 dict.Family(),
 		FeatureCount:           featCount,
@@ -396,13 +399,15 @@ func AlignSAEDictionaries(
 		meanCos = sumCos / float64(len(pairs))
 	}
 
-	return &CrossArchAlignmentResult{
+	res := &CrossArchAlignmentResult{
 		SourceFamily:        source.Family(),
 		TargetFamily:        target.Family(),
 		LinearCKA:           cka,
 		MeanAlignmentCosine: meanCos,
 		AlignedPairs:        pairs,
-	}, nil
+	}
+	metrics.SAECrossArchAlignmentCKA.WithLabelValues(string(res.SourceFamily), string(res.TargetFamily)).Set(res.LinearCKA)
+	return res, nil
 }
 
 func computeLinearCKAMatrices(X, Y [][]float64) float64 {

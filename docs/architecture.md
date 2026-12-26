@@ -460,7 +460,7 @@ sequenceDiagram
 | **Real-time** | Server-Sent Events | Live score streaming to dashboard |
 | **Serialization** | Protocol Buffers / gob | Profile storage, checkpointing |
 | **Charting** | uPlot | Lightweight activation visualizations |
-| **Metrics** | Prometheus + OTel OTLP/HTTP | 50+ instruments; push/pull dual-backend observability |
+| **Metrics** | Prometheus + OTel OTLP/HTTP | 66 instruments; push/pull metrics and OTLP trace observability |
 | **Scripts** | Python 3 (`scripts/`) | Research utilities (arxiv paper post-processing) |
 
 ---

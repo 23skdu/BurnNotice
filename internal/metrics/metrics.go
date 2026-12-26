@@ -454,3 +454,94 @@ var (
 		[]string{"source_family", "target_family"},
 	)
 )
+
+// Granular latency, queue depth, and GPU memory metrics.
+var (
+	ScoringLayerDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_scoring_layer_duration_seconds",
+			Help:    "Duration of scoring operations per layer or aggregate",
+			Buckets: prometheus.ExponentialBuckets(0.00005, 2, 12),
+		},
+		[]string{"layer"},
+	)
+
+	SteeringLayerDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_steering_layer_duration_seconds",
+			Help:    "Duration of steering interventions per layer",
+			Buckets: prometheus.ExponentialBuckets(0.00005, 2, 12),
+		},
+		[]string{"layer"},
+	)
+
+	GCADDecayDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_gcad_decay_duration_seconds",
+			Help:    "Duration of GCAD decay and cropping computations",
+			Buckets: prometheus.ExponentialBuckets(0.000001, 2, 12),
+		},
+	)
+
+	CrescendoStepDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_crescendo_step_duration_seconds",
+			Help:    "Duration of CrescendoDetector per-turn analysis steps",
+			Buckets: prometheus.ExponentialBuckets(0.0001, 2, 12),
+		},
+	)
+
+	DORAHardeningDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_dora_hardening_duration_seconds",
+			Help:    "Duration of DoRA extended-refusal weight-hardening passes",
+			Buckets: prometheus.ExponentialBuckets(0.001, 2, 14),
+		},
+	)
+
+	KVCacheReanchorDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_kv_cache_reanchor_duration_seconds",
+			Help:    "Duration of KV-cache / Crescendo full-prefix re-anchor passes",
+			Buckets: prometheus.ExponentialBuckets(0.0001, 2, 12),
+		},
+	)
+
+	ProfileQueueDepth = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "burnnotice_profile_queue_depth",
+			Help: "Number of profiling jobs currently queued and waiting for a worker",
+		},
+	)
+
+	SchedulerAvailableMemoryBytes = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "burnnotice_scheduler_available_memory_bytes",
+			Help: "Available GPU memory in bytes tracked by the scheduler",
+		},
+	)
+
+	GPUMemoryUsedBytes = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "burnnotice_gpu_memory_used_bytes",
+			Help: "Allocated GPU memory in bytes per device",
+		},
+		[]string{"device"},
+	)
+
+	SteeringLayerCallsTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "burnnotice_steering_layer_calls_total",
+			Help: "Total number of per-layer steering method invocations by method",
+		},
+		[]string{"method"},
+	)
+
+	ProfileJobQueueWaitDuration = promauto.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "burnnotice_profile_job_queue_wait_seconds",
+			Help:    "Time profiling jobs spend waiting in the manager queue before execution",
+			Buckets: prometheus.ExponentialBuckets(0.0001, 2, 14),
+		},
+	)
+)

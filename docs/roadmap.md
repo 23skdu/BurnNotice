@@ -42,7 +42,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 | 4 | Performance regression | 50% timing tolerance, single-run methodology | Too loose; noisy; allocation-only hard gate | Medium |
 | 5 | Documentation accuracy | README says 72-73 fuzz (actual 76); testing.md says 72 (actual 76) | Minor inaccuracies | Low |
 | 6 | Security hygiene | 56 nosec annotations (25 G304, 18 G115, 7 G103) | Could reduce by ~25% with input validation | Medium |
-| 7 | Observability | 55 metrics; no per-layer latency breakdown | Missing granular profiling metrics | Low |
+| 7 | Observability | 66 metrics (per-layer scoring/steering latency, queue depth, GPU memory, GCAD/Crescendo/DoRA/re-anchor durations); OTLP trace spans added (Step 7 complete) | Grafana panels and metrics.md updated | Low |
 | 8 | Error handling | CLI errors are basic; no retry logic for network ops | Improve UX and resilience | Medium |
 | 9 | Cross-platform | Metal/CUDA kernels untested in CI | No CI coverage for GPU compilation | Low |
 | 10 | Code quality | 76 fuzz targets; 6 packages have none | Expand fuzz coverage; add complexity thresholds | Medium |
@@ -166,12 +166,12 @@ This project is released under the [Unlicense](https://unlicense.org).
 **Goal**: Fix all documentation inaccuracies and keep docs in sync with code.
 
 - [x] Update README.md and testing.md fuzz count to 97 targets across 33 packages (34 packages total in `go list ./...`).
-- [x] Update README.md metrics count: 50+ → 55+.
+- [x] Update README.md metrics count (50+ → 55+, later 66 in Step 7).
 - [x] Update testing.md mermaid diagram fuzz count: 76 → 97.
 - [x] Update testing.md coverage claims to reflect actual per-package numbers.
 - [x] Verify all file paths referenced in docs exist (all valid).
 - [x] Verify all CLI flags documented match `cmd/burnnotice/main.go`.
-- [x] Verify all metrics documented match `internal/metrics/metrics.go` (55 metrics).
+- [x] Verify all metrics documented match `internal/metrics/metrics.go` (66 metrics after Step 7).
 - [x] Add changelog entry for v0.9.3 improvements (`CHANGELOG.md`).
 - [x] Run markdownlint on all docs and fix violations (`.markdownlint.jsonc`, MD013 disabled, MD024 siblings-only).
 - [x] Add `docs/formalproof.md` reference to README documentation table (done).
@@ -206,19 +206,19 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Add granular profiling metrics for steering and scoring operations.
 
-- [ ] Add per-layer scoring latency histogram (`burnnotice_scoring_layer_duration_seconds`).
-- [ ] Add per-layer steering intervention latency histogram (`burnnotice_steering_layer_duration_seconds`).
-- [ ] Add GCAD decay computation latency metric.
-- [ ] Add crescendo detector step latency metric.
-- [ ] Add DoRA hardening pass duration metric.
-- [ ] Add SAE feature extraction latency metric.
-- [ ] Add KV-cache re-anchor latency metric.
-- [ ] Add metric for number of active SSE connections (verify existing).
-- [ ] Add metric for profile manager queue depth.
-- [ ] Add metric for scheduler available memory (verify existing).
-- [ ] Update Grafana dashboard with new metrics and panels.
-- [ ] Update `docs/metrics.md` with new metric descriptions and labels.
-- [ ] Add OTLP trace spans for steering operations.
+- [x] Add per-layer scoring latency histogram (`burnnotice_scoring_layer_duration_seconds`).
+- [x] Add per-layer steering intervention latency histogram (`burnnotice_steering_layer_duration_seconds`).
+- [x] Add GCAD decay computation latency metric (`burnnotice_gcad_decay_duration_seconds`).
+- [x] Add crescendo detector step latency metric (`burnnotice_crescendo_step_duration_seconds`).
+- [x] Add DoRA hardening pass duration metric (`burnnotice_dora_hardening_duration_seconds`).
+- [x] Add SAE feature extraction latency metric (`burnnotice_sae_feature_extraction_duration_seconds`, wired into `SAELoader.Encode`).
+- [x] Add KV-cache re-anchor latency metric (`burnnotice_kv_cache_reanchor_duration_seconds`).
+- [x] Add metric for number of active SSE connections (verify existing `burnnotice_sse_connections_active`, incremented/decremented in `internal/web/sse.go`).
+- [x] Add metric for profile manager queue depth (`burnnotice_profile_queue_depth` plus `burnnotice_profile_job_queue_wait_seconds`).
+- [x] Add metric for scheduler available memory (new `burnnotice_scheduler_available_memory_bytes` plus `burnnotice_gpu_memory_used_bytes`).
+- [x] Update Grafana dashboard with new metrics and panels (6 new panels in `grafana/dashboards/burnnotice-alignment.json`).
+- [x] Update `docs/metrics.md` with new metric descriptions and labels (all 66 instruments verified against `internal/metrics/metrics.go`).
+- [x] Add OTLP trace spans for steering operations (`steer.dispatch_layer`, `steer.apply_command`, `steer.crescendo.step_turn`, `steer.dora.harden_checkpoint` exported via OTLP/HTTP traces).
 
 **Acceptance criteria**: 65+ metrics; Grafana dashboard updated; OTLP traces for key operations.
 
@@ -258,7 +258,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [ ] Verify Docker image for Metal (already exists).
 - [ ] Test WASM execution on all supported platforms.
 - [ ] Add platform-specific performance baselines.
-- [ ] Add GPU memory usage metrics.
+- [x] Add GPU memory usage metrics (`burnnotice_gpu_memory_used_bytes` and `burnnotice_scheduler_available_memory_bytes` wired into `internal/scheduler`).
 
 **Acceptance criteria**: CI tests all 5 platform targets; GPU kernels compile; platform baselines committed.
 

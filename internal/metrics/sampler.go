@@ -46,3 +46,7 @@ func (s *AdaptiveSampler) SetSampleRate(n uint64) {
 
 // DefaultSampler is a globally accessible sampler configured for 1 in 100 events.
 var DefaultSampler = NewAdaptiveSampler(100)
+
+// HotPathSampler is a dedicated sampler for per-call latency instrumentation on
+// allocation-sensitive hot paths (defaults to 1 in 100 events).
+var HotPathSampler = NewAdaptiveSampler(100)

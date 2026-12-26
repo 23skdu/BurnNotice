@@ -1,6 +1,23 @@
 package steer
 
-import "math"
+import (
+	"context"
+	"math"
+	"strconv"
+	"time"
+
+	"burnnotice/internal/metrics"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+)
+
+var steerTracer = otel.Tracer("burnnotice/internal/steer")
+
+func traceSpanAttrs(turnIndex int) []trace.SpanStartOption {
+	return []trace.SpanStartOption{trace.WithAttributes(attribute.Int("turn_index", turnIndex))}
+}
 
 // Dispatcher routes steering commands to the appropriate method.
 type Dispatcher struct {
@@ -22,6 +39,46 @@ func NewDispatcher(layers []int, methods map[int]Method) *Dispatcher {
 
 // Apply routes the activation through the correct steering method for the given layer.
 func (d *Dispatcher) Apply(layerIdx int, activation, direction []float64, strength float64) []float64 {
+	if !metrics.HotPathSampler.ShouldSample() {
+		return d.apply(layerIdx, activation, direction, strength)
+	}
+
+	start := time.Now()
+	_, span := steerTracer.Start(context.Background(), "steer.dispatch_layer",
+		trace.WithAttributes(attribute.Int("layer", layerIdx)))
+	out := d.apply(layerIdx, activation, direction, strength)
+	span.End()
+
+	method, ok := d.Methods[layerIdx]
+	if !ok {
+		method = MethodAddition
+	}
+	metrics.SteeringLayerDuration.WithLabelValues(strconv.Itoa(layerIdx)).Observe(time.Since(start).Seconds())
+	metrics.SteeringLayerCallsTotal.WithLabelValues(methodLabel(method)).Inc()
+	metrics.SteeringDispatchTotal.WithLabelValues(methodLabel(method)).Inc()
+	return out
+}
+
+func methodLabel(m Method) string {
+	switch m {
+	case MethodAddition:
+		return "addition"
+	case MethodAngular:
+		return "angular"
+	case MethodSelective:
+		return "selective"
+	case MethodAblation:
+		return "ablation"
+	case MethodNormPreserving:
+		return "norm_preserving"
+	case MethodBiprojection:
+		return "biprojection"
+	default:
+		return "unknown"
+	}
+}
+
+func (d *Dispatcher) apply(layerIdx int, activation, direction []float64, strength float64) []float64 {
 	if !d.TargetLayers[layerIdx] {
 		return activation
 	}
