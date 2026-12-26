@@ -65,6 +65,16 @@ var evalCmd = &cobra.Command{
 			return fmt.Errorf("positive and negative activation matrices are required")
 		}
 		dim := len(in.Positive[0])
+		for _, row := range in.Positive {
+			if len(row) != dim {
+				return fmt.Errorf("inconsistent positive activation row dimension %d, want %d", len(row), dim)
+			}
+		}
+		for _, row := range in.Negative {
+			if len(row) != dim {
+				return fmt.Errorf("inconsistent negative activation row dimension %d, want %d", len(row), dim)
+			}
+		}
 
 		// 1. Math & Whitening pipeline
 		winsorized := burnmath.Winsorize(in.Positive[0], 0.05, 0.95)

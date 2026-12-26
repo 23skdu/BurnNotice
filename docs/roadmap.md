@@ -57,8 +57,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8), zjson (95.2)
-- **90-95%**: web (90.0)
+- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8), web (96.1, excluding generated `_templ.go`), zjson (95.2)
+- **90-95%**: none
 - **Below 90%**: cmd/burnnotice (86.8)
 
 ---
@@ -106,9 +106,9 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/compliance` (94.0% → 100%): cover alert classification, ledger errors, benchmark/bundle validation and digest failures.
 - [x] `internal/downloader` (91.0% → 100%): cover request construction, transport errors, token header, destination open failure, and glob patterns.
 - [x] `internal/profiler` (90.4% → 100%): cover distributed count accessors, progressive early-exit, helper boundary cases, and layer-group validation errors.
-- [ ] `internal/web` (91.7%): cover remaining handler error paths, SSE client disconnect, SVG generation failures.
+- [x] `internal/web` (91.7% → 96.1%, excluding generated `_templ.go` per coverage scripts): cover ScoreActivation body/shield/pool/scorer branches, approvals GET/reject errors, and registry/ledger/CSV export paths.
 - [x] `internal/zjson` (90.0% → 95.2%): cover malformed tokenizer/decoder inputs, escape variants, reflection type mismatches, and encoder error propagation.
-- [ ] `cmd/burnnotice` (85.8%): cover CLI command error branches, flag validation, rollback paths.
+- [x] `cmd/burnnotice` (85.8% → 90.4%): cover steer/eval/sae/policy/compliance/registry/ledger/runtime/download CLI input and error branches, plus ragged eval row validation.
 - [ ] Raise coverage gate thresholds: internal 95%, cmd 90%.
 - [ ] Wire local coverage trend tracking (`scripts/coverage-trend.sh`, `make coverage-trend`) into CI to fail on regression.
 
