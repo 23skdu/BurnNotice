@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
+
+	"burnnotice/internal/resilience"
 
 	"github.com/yalue/onnxruntime_go"
 )
@@ -92,15 +95,39 @@ func (o *ortSession) Destroy() error {
 // newORTSession initializes the ONNX Runtime environment once and creates a
 // native inference session. It returns errORTUnavailable when the runtime
 // environment cannot be initialized, so callers can fall back to protoSession.
+const maxORTInitAttempts = 3
+
+var (
+	ortIsInitialized = onnxruntime_go.IsInitialized
+	ortInitializeEnv = onnxruntime_go.InitializeEnvironment
+	ortSetLibPath    = onnxruntime_go.SetSharedLibraryPath
+	ortBackoffSleep  = time.Sleep
+)
+
+func initORTEnvironmentWithRetry() {
+	if ortIsInitialized() {
+		return
+	}
+	libPath := os.Getenv("ONNX_RUNTIME_LIB")
+	if libPath != "" {
+		ortSetLibPath(libPath)
+	}
+	for attempt := 0; attempt < maxORTInitAttempts; attempt++ {
+		err := ortInitializeEnv()
+		if err == nil {
+			onnxEnvErr = nil
+			return
+		}
+		onnxEnvErr = err
+		if attempt+1 < maxORTInitAttempts {
+			ortBackoffSleep(resilience.Backoff(attempt, 50*time.Millisecond))
+		}
+	}
+}
+
 func newORTSession(modelPath string, inputNames, outputNames []string) (onnxSession, error) {
 	onnxEnvInit.Do(func() {
-		if !onnxruntime_go.IsInitialized() {
-			libPath := os.Getenv("ONNX_RUNTIME_LIB")
-			if libPath != "" {
-				onnxruntime_go.SetSharedLibraryPath(libPath)
-			}
-			onnxEnvErr = onnxruntime_go.InitializeEnvironment()
-		}
+		initORTEnvironmentWithRetry()
 	})
 	if onnxEnvErr != nil {
 		return nil, errORTUnavailable

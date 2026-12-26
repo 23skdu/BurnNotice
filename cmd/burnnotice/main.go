@@ -53,6 +53,8 @@ Recommended model for testing: ` + "`" + recommendedModel + "`" + `
 		token, _ := cmd.Flags().GetString("token")
 		include, _ := cmd.Flags().GetString("include")
 		baseURL, _ := cmd.Flags().GetString("base-url")
+		timeout, _ := cmd.Flags().GetDuration("timeout")
+		retries, _ := cmd.Flags().GetInt("retries")
 
 		if token == "" {
 			token = os.Getenv("HF_TOKEN")
@@ -61,7 +63,7 @@ Recommended model for testing: ` + "`" + recommendedModel + "`" + `
 			baseURL = os.Getenv("HF_ENDPOINT")
 		}
 
-		dl := downloader.NewHuggingFaceDownloader(token)
+		dl := downloader.NewHuggingFaceDownloader(token).WithTimeout(timeout).WithRetries(retries)
 		if baseURL != "" {
 			dl.WithBaseURL(baseURL)
 		}
@@ -665,6 +667,8 @@ input to verify the engine functions correctly end-to-end.`,
 		hiddenDim, _ := cmd.Flags().GetInt("hidden-dim")
 		layerName, _ := cmd.Flags().GetString("layer")
 
+		jsonOut := flagBool(cmd, "json")
+
 		if err := converter.ValidateONNX(modelPath); err != nil {
 			return fmt.Errorf("ONNX structure check failed: %w", err)
 		}
@@ -680,8 +684,10 @@ input to verify the engine functions correctly end-to-end.`,
 		}
 		defer func() { _ = eng.Close() }()
 
-		fmt.Printf("Engine loaded: %s (hidden_dim=%d)\n", modelPath, eng.Config().HiddenDim)
-		fmt.Printf("Output count: %d\n", eng.NumOutputs())
+		if !jsonOut {
+			fmt.Printf("Engine loaded: %s (hidden_dim=%d)\n", modelPath, eng.Config().HiddenDim)
+			fmt.Printf("Output count: %d\n", eng.NumOutputs())
+		}
 
 		// Run forward pass with synthetic tokens
 		syntheticTokens := []int64{1, 2, 3, 4, 5}
@@ -695,12 +701,31 @@ input to verify the engine functions correctly end-to-end.`,
 			return fmt.Errorf("output size = %d, want %d", len(output), expectedSize)
 		}
 
+		var intermediateElems int
 		if layerName != "" {
 			if inter, err := eng.GetIntermediate(layerName, syntheticTokens, []int64{1, 5}); err == nil {
-				fmt.Printf("Intermediate %s OK: %d elements\n", layerName, len(inter))
+				intermediateElems = len(inter)
+				if !jsonOut {
+					fmt.Printf("Intermediate %s OK: %d elements\n", layerName, len(inter))
+				}
 			} else {
 				return fmt.Errorf("get intermediate %s: %w", layerName, err)
 			}
+		}
+
+		if jsonOut {
+			payload := map[string]any{
+				"ok":              true,
+				"model":           modelPath,
+				"hidden_dim":      eng.Config().HiddenDim,
+				"output_count":    eng.NumOutputs(),
+				"output_elements": len(output),
+			}
+			if layerName != "" {
+				payload["intermediate_layer"] = layerName
+				payload["intermediate_elements"] = intermediateElems
+			}
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(payload)
 		}
 
 		fmt.Printf("Forward pass OK: output tensor %d elements [%d x %d x %d]\n",
@@ -725,11 +750,28 @@ aggregate statistics (refusal rate, KL divergence, capability retention).`,
 		if err != nil {
 			return fmt.Errorf("load reports: %w", err)
 		}
+		jsonOut := flagBool(cmd, "json")
 		if len(reports) == 0 {
+			if jsonOut {
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]any{
+					"dir": dir, "total_reports": 0,
+				})
+			}
 			fmt.Printf("No telemetry reports found in %s\n", dir)
 			return nil
 		}
 		res := telemetry.Aggregate(reports)
+		if jsonOut {
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]any{
+				"dir":                      dir,
+				"total_reports":            res.TotalReports,
+				"avg_refusal_rate":         res.AvgRefusalRate,
+				"avg_kl_divergence":        res.AvgKLDivergence,
+				"avg_capability_retention": res.AvgCapabilityRetention,
+				"model_architectures":      res.ModelArchitectures,
+				"steering_methods":         res.SteeringMethods,
+			})
+		}
 		fmt.Printf("Aggregated %d telemetry reports from %s:\n", res.TotalReports, dir)
 		fmt.Printf("  Average Refusal Rate:         %.2f%%\n", res.AvgRefusalRate*100)
 		fmt.Printf("  Average KL Divergence:        %.4f\n", res.AvgKLDivergence)
@@ -827,6 +869,12 @@ func init() {
 	downloadCmd.Flags().StringP("token", "t", "", "HuggingFace API token (or $HF_TOKEN)")
 	downloadCmd.Flags().String("include", "*.safetensors;*.json", "Semicolon-separated file extensions to download")
 	downloadCmd.Flags().String("base-url", "", "Override HuggingFace Hub base URL (or $HF_ENDPOINT)")
+	downloadCmd.Flags().Duration("timeout", downloader.DefaultHTTPTimeout, "Per-request HTTP timeout")
+	downloadCmd.Flags().Int("retries", 3, "Maximum retries per file on transient network/HTTP errors")
+
+	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "Include detailed error chain and debug context on failures")
+	rootCmd.PersistentFlags().Bool("json", false, "Emit machine-readable JSON output (including error reports)")
+	rootCmd.SilenceErrors = true
 
 	convertCmd.Flags().StringP("output", "o", "./onnx", "ONNX output directory")
 	convertCmd.Flags().Int("opset", 17, "ONNX opset version")
@@ -876,10 +924,14 @@ func init() {
 }
 
 func main() {
+	rootCmd.SilenceUsage = true
 	if _, err := metrics.InitOTelExporter(metrics.OTelConfigFromEnv()); err == nil {
 		defer func() { _ = metrics.ShutdownOTel(context.Background()) }()
 	}
 	if err := rootCmd.ExecuteContext(context.Background()); err != nil {
+		verbose, _ := rootCmd.PersistentFlags().GetBool("verbose")
+		jsonOut, _ := rootCmd.PersistentFlags().GetBool("json")
+		_, _ = fmt.Fprintln(os.Stderr, formatCLIError(err, verbose, jsonOut))
 		os.Exit(1)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"burnnotice/internal/resilience"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -100,6 +103,12 @@ type OPAConfig struct {
 	Rules []OPARule `json:"rules,omitempty" yaml:"rules,omitempty"`
 	// HTTPClient allows injecting a custom *http.Client for testing or mTLS.
 	HTTPClient *http.Client `json:"-" yaml:"-"`
+	// MaxRetries is the number of additional retries for transient sidecar errors (default 2).
+	MaxRetries int `json:"max_retries,omitempty" yaml:"max_retries,omitempty"`
+	// RetryBackoff is the base backoff interval for sidecar retries (default 50ms).
+	RetryBackoff time.Duration `json:"retry_backoff,omitempty" yaml:"retry_backoff,omitempty"`
+	// Breaker overrides the sidecar circuit breaker (optional).
+	Breaker *resilience.CircuitBreaker `json:"-" yaml:"-"`
 }
 
 // OPAEvaluator evaluates Latent-Aware Authorization policies via compiled OPA WASM modules (wazero),
@@ -111,6 +120,7 @@ type OPAEvaluator struct {
 	wasmRuntime  wazero.Runtime
 	wasmModule   wazero.CompiledModule
 	bundleDigest string
+	breaker      *resilience.CircuitBreaker
 }
 
 // NewOPAEvaluator initializes a new OPAEvaluator from the provided configuration.
@@ -118,14 +128,25 @@ func NewOPAEvaluator(cfg OPAConfig) (*OPAEvaluator, error) {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 250 * time.Millisecond
 	}
+	if cfg.MaxRetries <= 0 {
+		cfg.MaxRetries = 2
+	}
+	if cfg.RetryBackoff <= 0 {
+		cfg.RetryBackoff = 50 * time.Millisecond
+	}
 	client := cfg.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: cfg.Timeout}
+	}
+	breaker := cfg.Breaker
+	if breaker == nil {
+		breaker = resilience.NewCircuitBreaker(5, 30*time.Second)
 	}
 
 	ev := &OPAEvaluator{
 		cfg:        cfg,
 		httpClient: client,
+		breaker:    breaker,
 	}
 
 	var wasmCode []byte
@@ -226,7 +247,7 @@ func (e *OPAEvaluator) Evaluate(ctx context.Context, input OPAInput) (OPADecisio
 	}
 
 	if endpoint != "" {
-		dec, err := e.evalHTTP(ctx, endpoint, input, digest)
+		dec, err := e.evalSidecar(ctx, endpoint, input, digest)
 		if err == nil {
 			return dec, nil
 		}
@@ -343,36 +364,76 @@ type opaHTTPResponse struct {
 	Result json.RawMessage `json:"result"`
 }
 
+// CircuitState returns the sidecar circuit breaker state.
+func (e *OPAEvaluator) CircuitState() resilience.CircuitState {
+	return e.breaker.State()
+}
+
+func isTransientOPAErr(err error) bool {
+	switch resilience.CodeOf(err) {
+	case resilience.CodeNetwork, resilience.CodeTimeout, resilience.CodeUnavailable, resilience.CodeRateLimited:
+		return true
+	default:
+		return false
+	}
+}
+
+// evalSidecar evaluates the remote OPA sidecar with circuit breaking and exponential-backoff
+// retries. Callers fall back to local rules or FailOpen when it returns an error.
+func (e *OPAEvaluator) evalSidecar(ctx context.Context, endpoint string, input OPAInput, digest string) (OPADecision, error) {
+	if !e.breaker.Allow() {
+		return OPADecision{}, resilience.New(resilience.CodeCircuitOpen, "opa_sidecar", "circuit breaker open", "using local rules or FailOpen fallback", nil)
+	}
+
+	var dec OPADecision
+	err := resilience.Do(ctx, e.cfg.MaxRetries+1, e.cfg.RetryBackoff, isTransientOPAErr, func() error {
+		var callErr error
+		dec, callErr = e.evalHTTP(ctx, endpoint, input, digest)
+		return callErr
+	})
+	if err != nil {
+		e.breaker.RecordFailure()
+		return OPADecision{}, err
+	}
+	e.breaker.RecordSuccess()
+	return dec, nil
+}
+
 func (e *OPAEvaluator) evalHTTP(ctx context.Context, endpoint string, input OPAInput, digest string) (OPADecision, error) {
 	bodyBytes, err := json.Marshal(opaHTTPRequest{Input: input})
 	if err != nil {
-		return OPADecision{}, fmt.Errorf("marshal OPA HTTP request: %w", err)
+		return OPADecision{}, resilience.New(resilience.CodeValidation, "evalHTTP", fmt.Errorf("marshal OPA HTTP request: %w", err).Error(), "check input latent scores for NaN or Inf", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return OPADecision{}, fmt.Errorf("create OPA HTTP request: %w", err)
+		return OPADecision{}, resilience.New(resilience.CodeValidation, "evalHTTP", fmt.Errorf("create OPA HTTP request: %w", err).Error(), "verify OPA endpoint URL format", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := e.httpClient.Do(req) // #nosec G704 -- endpoint is administrator-configured OPA sidecar URL
 	if err != nil {
-		return OPADecision{}, fmt.Errorf("OPA HTTP request failed: %w", err)
+		code := resilience.CodeNetwork
+		if errors.Is(err, context.DeadlineExceeded) {
+			code = resilience.CodeTimeout
+		}
+		return OPADecision{}, resilience.New(code, "evalHTTP", fmt.Errorf("OPA HTTP request failed: %w", err).Error(), "check OPA sidecar availability or Timeout setting", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return OPADecision{}, fmt.Errorf("OPA HTTP returned status %d", resp.StatusCode)
+		code := resilience.CodeForStatus(resp.StatusCode)
+		return OPADecision{}, resilience.New(code, "evalHTTP", fmt.Sprintf("OPA HTTP returned status %d", resp.StatusCode), "verify sidecar policy bundle endpoint", nil)
 	}
 
 	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return OPADecision{}, fmt.Errorf("read OPA HTTP response: %w", err)
+		return OPADecision{}, resilience.New(resilience.CodeNetwork, "evalHTTP", fmt.Errorf("read OPA HTTP response: %w", err).Error(), "retry or inspect sidecar response body", err)
 	}
 
 	var envelope opaHTTPResponse
 	if err := json.Unmarshal(respBytes, &envelope); err != nil {
-		return OPADecision{}, fmt.Errorf("decode OPA HTTP response: %w", err)
+		return OPADecision{}, resilience.New(resilience.CodeValidation, "evalHTTP", fmt.Errorf("decode OPA HTTP response: %w", err).Error(), "ensure sidecar returns valid JSON envelope", err)
 	}
 
 	if len(envelope.Result) == 0 || string(envelope.Result) == "null" {
@@ -391,7 +452,7 @@ func (e *OPAEvaluator) evalHTTP(ctx context.Context, endpoint string, input OPAI
 	// Support structured object result (`result: {"allow": false, "action": "block", ...}`)
 	var dec OPADecision
 	if err := json.Unmarshal(envelope.Result, &dec); err != nil {
-		return OPADecision{}, fmt.Errorf("decode OPA decision result: %w", err)
+		return OPADecision{}, resilience.New(resilience.CodeValidation, "evalHTTP", fmt.Errorf("decode OPA decision result: %w", err).Error(), "ensure sidecar result matches OPA decision schema", err)
 	}
 	dec.BundleDigest = digest
 	normalizeDecision(&dec)

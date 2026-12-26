@@ -228,17 +228,17 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Improve CLI error messages, add retry logic, and better user feedback.
 
-- [ ] Add retry logic with exponential backoff for network operations (downloader).
-- [ ] Add retry logic for ONNX Runtime initialization failures.
-- [ ] Improve CLI error messages with actionable suggestions.
-- [ ] Add `--verbose` flag for detailed error output and debug logging.
-- [ ] Add graceful degradation when OPA sidecar is unavailable.
-- [ ] Add graceful degradation when Longbow mesh is unreachable.
-- [ ] Add timeout configuration for all network operations.
-- [ ] Add circuit breaker for repeated failures (downloader, OPA, Longbow).
-- [ ] Add structured error types with error codes.
-- [ ] Add error recovery documentation in `docs/cli.md`.
-- [ ] Add `--json` output flag for machine-readable CLI output.
+- [x] Add retry logic with exponential backoff for network operations (downloader `resilience.Do` retry on transient errors/429/5xx/timeouts with 200ms base backoff, plus `download --retries` flag and resume-across-retries fix).
+- [x] Add retry logic for ONNX Runtime initialization failures (`initORTEnvironmentWithRetry` retries 3 attempts with 50ms/100ms backoff inside `sync.Once`).
+- [x] Improve CLI error messages with actionable suggestions (coded errors with `Suggestion:` line plus heuristic recovery advice for common CLI failures).
+- [x] Add `--verbose` flag for detailed error output and debug logging (persistent `-v` / `--verbose` flag includes full wrapped error chain in `Details`).
+- [x] Add graceful degradation when OPA sidecar is unavailable (local compound rules fallback, `FailOpen` fallback, or fail-closed reason when unreachable/circuit open — verified in tests).
+- [x] Add graceful degradation when Longbow mesh is unreachable (automatic in-memory fallback vector store verified against `127.0.0.1:1` mesh failure).
+- [x] Add timeout configuration for all network operations (downloader HTTP client default 60s + `--timeout`/`WithTimeout`; OPA sidecar `Timeout` default 250ms; Longbow SmartClient 30s timeout).
+- [x] Add circuit breaker for repeated failures (downloader, OPA, Longbow — shared thread-safe `internal/resilience.CircuitBreaker` integrated in all three clients).
+- [x] Add structured error types with error codes (`internal/resilience` `Error` type with stable `Code` values, `CodeOf`, `CodeForStatus`).
+- [x] Add error recovery documentation in `docs/cli.md` (`## Error Recovery & Resilience` section with codes, timeouts/retries table, circuit breakers, degradation).
+- [x] Add `--json` output flag for machine-readable CLI output (persistent `--json` flag producing JSON error reports on `stderr` and JSON output on `validate` and `aggregate`, complementing JSON-emitting analysis commands).
 
 **Acceptance criteria**: All network operations have retry + timeout; error messages are actionable; structured errors with codes.
 

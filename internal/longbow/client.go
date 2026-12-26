@@ -9,6 +9,9 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
+
+	"burnnotice/internal/resilience"
 
 	longbowclient "github.com/23skdu/longbow/client"
 	"github.com/apache/arrow-go/v18/arrow"
@@ -28,8 +31,9 @@ type Client struct {
 	m        int
 	efConstr int
 
-	sc *longbowclient.SmartClient
-	db *sql.DB
+	sc      *longbowclient.SmartClient
+	db      *sql.DB
+	breaker *resilience.CircuitBreaker
 
 	// Standalone Fallback Math Backend
 	fallbackMode int32 // 0 = standard operation, 1 = local fallback active
@@ -69,6 +73,7 @@ func NewClient(cfg Config) *Client {
 		metric:       cfg.Metric,
 		m:            cfg.M,
 		efConstr:     cfg.EFConstr,
+		breaker:      resilience.NewCircuitBreaker(3, 30*time.Second),
 		localVectors: make([][]float32, 0),
 		localIDs:     make([]uint64, 0),
 	}
@@ -203,11 +208,18 @@ func (c *Client) Ingest(ctx context.Context, activations [][]float32, ids []uint
 		Path: []string{"activations"},
 	}
 
-	stream, err := c.sc.DoPut(ctx, desc)
-	if err != nil {
+	if !c.breaker.Allow() {
 		c.SetFallbackMode(true)
 		return c.Ingest(ctx, activations, ids)
 	}
+
+	stream, err := c.sc.DoPut(ctx, desc)
+	if err != nil {
+		c.breaker.RecordFailure()
+		c.SetFallbackMode(true)
+		return c.Ingest(ctx, activations, ids)
+	}
+	c.breaker.RecordSuccess()
 
 	w := flight.NewRecordWriter(stream, ipc.WithSchema(schema))
 	defer func() { _ = w.Close() }()
@@ -273,9 +285,15 @@ func (c *Client) Query(ctx context.Context, ids []uint64) ([][]float32, error) {
 		return c.Query(ctx, ids)
 	}
 
+	if !c.breaker.Allow() {
+		c.SetFallbackMode(true)
+		return c.Query(ctx, ids)
+	}
+
 	ticket := &flight.Ticket{Ticket: []byte("query")}
 	stream, err := c.sc.DoGet(ctx, ticket.Ticket)
 	if err != nil {
+		c.breaker.RecordFailure()
 		c.SetFallbackMode(true)
 		return c.Query(ctx, ids)
 	}
@@ -371,9 +389,15 @@ func (c *Client) Search(ctx context.Context, query []float32, k int) ([]uint64, 
 		return c.Search(ctx, query, k)
 	}
 
+	if !c.breaker.Allow() {
+		c.SetFallbackMode(true)
+		return c.Search(ctx, query, k)
+	}
+
 	action := &flight.Action{Type: "search"}
 	actStream, err := c.sc.DoAction(ctx, action)
 	if err != nil {
+		c.breaker.RecordFailure()
 		c.SetFallbackMode(true)
 		return c.Search(ctx, query, k)
 	}

@@ -78,6 +78,8 @@ burnnotice [command] [flags]
 | Flag | Description |
 |---|---|
 | `-h, --help` | Show help for any command |
+| `-v, --verbose` | Include full error cause-chain details in error reports (also affects `--json` error output) |
+| `--json` | Emit machine-readable JSON output (supported on `validate`, `aggregate`, and error reports across commands; `compliance`, `registry`, `ledger`, `eval`, `steer`, `sae`, and `policy` already emit JSON) |
 
 ## Commands
 
@@ -105,6 +107,8 @@ burnnotice download [model-id] [flags]
 | `--token` | `-t` | *(empty)* | HuggingFace API token (falls back to `$HF_TOKEN`) |
 | `--include` | | `*.safetensors;*.json` | Semicolon-separated file glob patterns to download |
 | `--base-url` | | *(empty)* | Override HuggingFace Hub base URL (or `$HF_ENDPOINT`) |
+| `--timeout` | | `60s` | Per-request HTTP timeout |
+| `--retries` | | `3` | Maximum retries per file on transient network/HTTP errors (exponential backoff) |
 
 **Examples:**
 
@@ -611,9 +615,71 @@ PORT=9090 ./bin/dashboard
 | `BURNNOTICE_OTEL_EXPORT_INTERVAL` | `30s` | Metric flush interval for OTLP/HTTP export |
 | `OTEL_SERVICE_NAME` | `burnnotice` | Service name attribute attached to exported OTel metrics |
 
+## Error Recovery & Resilience
+
+### Structured Error Codes
+
+Network, policy, and runtime components use typed `resilience.Error` values (`internal/resilience`) with stable machine-readable codes and recovery suggestions. On CLI failure (exit code `1`), BurnNotice prints an actionable error to `stderr` with code and suggestion:
+
+```text
+Error [NOT_FOUND]: open ./data/pairs.json: no such file or directory
+Suggestion: verify input paths exist (check --dataset, model path, or run 'burnnotice download')
+```
+
+With `--verbose` (`-v`), the full wrapped cause chain is appended on a `Details:` line. With `--json`, errors are emitted as JSON on `stderr`:
+
+```bash
+burnnotice validate ./missing.onnx --json
+```
+
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "open ./missing.onnx: no such file or directory",
+    "suggestion": "verify input paths exist (check --dataset, model path, or run 'burnnotice download')"
+  }
+}
+```
+
+| Code | Meaning | Typical Recovery |
+|---|---|---|
+| `NETWORK_ERROR` | Transport / connection failure | Check network, `--base-url` / `HF_ENDPOINT`, or sidecar host |
+| `TIMEOUT` | Request or operation exceeded deadline | Increase `--timeout` or OPA `Timeout`; check sidecar health |
+| `RATE_LIMITED` | HTTP `429` throttling | Reduce concurrency or retry after rate-limit window (exponential backoff is automatic) |
+| `NOT_FOUND` | HTTP `404` or missing local file | Verify repository ID, model path, and `--dataset` paths |
+| `AUTH_ERROR` | HTTP `401` / `403` unauthorized | Supply valid token via `--token` or `HF_TOKEN` |
+| `VALIDATION_ERROR` | Bad input format, schema, or arguments | Check flags (`--help`), JSON/YAML syntax, and required inputs |
+| `CIRCUIT_OPEN` | Circuit breaker tripped by repeated failures | Wait for breaker reset window (~30s) before retrying |
+| `SERVICE_UNAVAILABLE` | HTTP `5xx` or downstream service unavailable | Service retried automatically; falls back when degraded mode exists |
+| `CONFIG_ERROR` | Invalid configuration | Correct YAML/JSON configuration values |
+| `RUNTIME_ERROR` | Inference / runtime initialization failure | Check `ONNX_RUNTIME_LIB` or allow pure-Go fallback |
+| `INTERNAL_ERROR` | Unclassified internal failure | Re-run with `--verbose` for full cause chain |
+
+### Timeouts, Retries & Backoff
+
+All network operations have bounded timeouts and retry policies for transient errors (`NETWORK_ERROR`, `TIMEOUT`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`); non-transient errors (`VALIDATION_ERROR`, `NOT_FOUND`, `AUTH_ERROR`) fail immediately without retrying:
+
+| Component | Timeout | Retry / Backoff |
+|---|---|---|
+| HuggingFace downloader | `--timeout` (default `60s` via `http.Client.Timeout`) | `--retries` (default `3` additional retries, 4 attempts total); exponential backoff `200ms`, `400ms`, `800ms` (cap 30s), resumable from downloaded byte offset on stream failures |
+| OPA REST sidecar | `OPAConfig.Timeout` (default `250ms`) | `OPAConfig.MaxRetries` (default `2` additional retries), `OPAConfig.RetryBackoff` (default `50ms`) with exponential backoff |
+| ONNX Runtime init | Library load / env init | 3 attempts with exponential backoff `50ms`, `100ms` before marking native ORT unavailable |
+| Longbow Flight client | SmartClient connection/RPC timeout (`30s`) | Automatic fallback to local vector store on Flight failures |
+
+### Circuit Breakers & Graceful Degradation
+
+- **HuggingFace downloader**: Circuit breaker opens after 5 consecutive failed operations for 30s. While open, calls fail fast with `CIRCUIT_OPEN` without hitting the network. Successful calls reset the breaker (`closed` → `open` → `half_open` trial).
+- **OPA sidecar**: Circuit breaker opens after 5 failures for 30s. When the sidecar is unreachable or the circuit is open:
+  1. If local `Rules` are configured, evaluation gracefully falls back to local compound rule evaluation.
+  2. Otherwise, if `FailOpen: true`, returns `allow` with reason `opa_http_fail_open`.
+  3. Otherwise, fails closed (`action: block`) with reason prefixed `opa_http_error:` and the underlying error.
+- **Longbow vector mesh**: When the Longbow mesh is unreachable or Flight RPCs fail (and when its circuit breaker opens after 3 failures for 30s), the client switches to `SetFallbackMode(true)` and serves `Ingest`, `Query`, and `Search` from an in-memory cosine/L2 vector store without failing the caller.
+- **ONNX Runtime native library**: If native `libonnxruntime` cannot be initialized after retries (`errORTUnavailable`), `NewONNXEngine` gracefully falls back to the built-in pure-Go ONNX protobuf graph interpreter (`protoSession`).
+
 ## Exit Codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Command succeeded |
-| `1` | Execution error (invalid flags, missing dataset/model file, or failed validation check) |
+| `1` | Execution error (invalid flags, missing dataset/model file, failed validation check, or exhausted retries/circuit open — details printed to `stderr` with `--json` support) |
