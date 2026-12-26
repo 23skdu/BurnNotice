@@ -57,8 +57,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
-- **90-95%**: web (90.0), zjson (90.0)
+- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8), zjson (95.2)
+- **90-95%**: web (90.0)
 - **Below 90%**: cmd/burnnotice (86.8)
 
 ---
@@ -107,7 +107,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/downloader` (91.0% → 100%): cover request construction, transport errors, token header, destination open failure, and glob patterns.
 - [x] `internal/profiler` (90.4% → 100%): cover distributed count accessors, progressive early-exit, helper boundary cases, and layer-group validation errors.
 - [ ] `internal/web` (91.7%): cover remaining handler error paths, SSE client disconnect, SVG generation failures.
-- [ ] `internal/zjson` (90.0%): cover token parser with malformed input, encode error paths, buffer pool exhaustion.
+- [x] `internal/zjson` (90.0% → 95.2%): cover malformed tokenizer/decoder inputs, escape variants, reflection type mismatches, and encoder error propagation.
 - [ ] `cmd/burnnotice` (85.8%): cover CLI command error branches, flag validation, rollback paths.
 - [ ] Raise coverage gate thresholds: internal 95%, cmd 90%.
 - [ ] Wire local coverage trend tracking (`scripts/coverage-trend.sh`, `make coverage-trend`) into CI to fail on regression.
