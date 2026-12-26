@@ -91,7 +91,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Raise all internal packages from ~90-94% to 95%+ by covering remaining error branches and edge cases.
 
-- [ ] `internal/steer` (93.9%): cover MPOA error paths, biprojection edge cases, GCAD decay boundaries, crescendo detector edge cases.
+- [x] `internal/steer` (93.9% → 97.8%): cover adversarial shield defaults/branches, CAST gating errors, coherence/commitment boundaries, crescendo and KV-cache edge cases, quantization/dispatcher/DoRA error paths.
 - [ ] `internal/analysis` (93.1%): cover CKA computation edge cases, concept cone SVD degenerate inputs, ouroboros boundary conditions.
 - [ ] `internal/scoring` (92.8%): cover async scorer error paths, pooled buffer exhaustion, noise injection edge cases.
 - [ ] `internal/sae` (92.4%): cover loader error paths, absorption diagnostics with empty features, alignment edge cases.
