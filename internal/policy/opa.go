@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
@@ -281,25 +282,35 @@ func (e *OPAEvaluator) evalWASM(ctx context.Context, rt wazero.Runtime, mod waze
 		return OPADecision{}, fmt.Errorf("OPA WASM returned no result")
 	}
 
-	// Convention 1: two-value return (outOffset, outLen) containing JSON OPADecision
-	if len(results) >= 2 && results[1] > 0 && results[1] <= 1<<20 && results[0] <= 1<<24 {
-		outOffset := uint32(results[0]) // #nosec G115 -- bounded above
-		outLen := uint32(results[1])    // #nosec G115 -- bounded above
-		raw, ok := mem.Read(outOffset, outLen)
-		if !ok {
-			return OPADecision{}, fmt.Errorf("read OPA WASM output failed")
-		}
-		var dec OPADecision
-		if err := json.Unmarshal(raw, &dec); err != nil {
-			return OPADecision{}, fmt.Errorf("unmarshal OPA WASM JSON output: %w", err)
-		}
-		dec.BundleDigest = digest
-		normalizeDecision(&dec)
-		return dec, nil
+	dec, handled, err := readWASMJSONDecision(mem, results, digest)
+	if err != nil || handled {
+		return dec, err
 	}
+	return decisionFromWASMCode(results[0], digest), nil
+}
 
+func readWASMJSONDecision(mem api.Memory, results []uint64, digest string) (OPADecision, bool, error) {
+	// Convention 1: two-value return (outOffset, outLen) containing JSON OPADecision
+	if len(results) < 2 || results[1] == 0 || results[1] > 1<<20 || results[0] > 1<<24 {
+		return OPADecision{}, false, nil
+	}
+	outOffset := uint32(results[0]) // #nosec G115 -- bounded above
+	outLen := uint32(results[1])    // #nosec G115 -- bounded above
+	raw, ok := mem.Read(outOffset, outLen)
+	if !ok {
+		return OPADecision{}, false, fmt.Errorf("read OPA WASM output failed")
+	}
+	var dec OPADecision
+	if err := json.Unmarshal(raw, &dec); err != nil {
+		return OPADecision{}, false, fmt.Errorf("unmarshal OPA WASM JSON output: %w", err)
+	}
+	dec.BundleDigest = digest
+	normalizeDecision(&dec)
+	return dec, true, nil
+}
+
+func decisionFromWASMCode(code uint64, digest string) OPADecision {
 	// Convention 2: scalar status code (0 = allow, 1 = steer, 2 = block, 3 = terminate)
-	code := results[0]
 	dec := OPADecision{BundleDigest: digest}
 	switch code {
 	case 0:
@@ -321,7 +332,7 @@ func (e *OPAEvaluator) evalWASM(ctx context.Context, rt wazero.Runtime, mod waze
 		dec.Action = ActionTerminate
 		dec.Reason = "opa_wasm_terminate"
 	}
-	return dec, nil
+	return dec
 }
 
 type opaHTTPRequest struct {
@@ -430,6 +441,7 @@ func evaluateLocalRules(rules []OPARule, input OPAInput, digest string) OPADecis
 	}
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func matchesOPARule(rule OPARule, input OPAInput) bool {
 	// 1. Check excluded intents (unless severity is terminate/block with high-risk MCP blast radius)
 	for _, ex := range rule.ExcludeIntents {

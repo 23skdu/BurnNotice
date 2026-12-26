@@ -365,6 +365,8 @@ func (n *Node) parseArray(d *decoder) {
 }
 
 // parseObject parses object children (key-value pairs).
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (n *Node) parseObject(d *decoder) {
 	d.pos++ // skip '{'
 	d.skipWhitespace()

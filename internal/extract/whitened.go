@@ -26,6 +26,8 @@ import (
 //
 // Returns (nil, nil, false) on invalid input or when whitening cannot be
 // performed (e.g. zero-variance data with eigFloor=0).
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func ExtractWhitenedSVD(positive, negative [][]float64, k int, shrinkage, eigFloor float64) (directions [][]float64, singularValues []float64, ok bool) {
 	if len(positive) == 0 || len(negative) == 0 {
 		return nil, nil, false

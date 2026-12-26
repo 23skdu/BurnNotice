@@ -9,6 +9,8 @@ import (
 // a regularized shrinkage estimator for small-sample rank safety.
 // X is assumed to be an n x d slice of slices (n samples, d features).
 // alpha is the shrinkage intensity (0.0 means empirical, 1.0 means pure diagonal).
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func EstimateCovariance(X [][]float64, alpha float64) *mat.SymDense {
 	n := len(X)
 	if n == 0 {

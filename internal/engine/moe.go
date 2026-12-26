@@ -45,6 +45,8 @@ func (e *MoEEngine) PollLedger(layerIdx int) ([]float64, error) {
 // DetectRouting computes which experts are active for a given activation.
 // If activation is empty and a ledger is configured, it attempts to poll the ledger.
 // Returns expert indices and their routing weights.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (e *MoEEngine) DetectRouting(layerIdx int, activation []float64) ([]int, []float64) {
 	if len(activation) == 0 && e.ledger != nil {
 		if polled, err := e.ledger.PollActivation(layerIdx); err == nil && len(polled) > 0 {

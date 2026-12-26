@@ -22,6 +22,8 @@ import (
 //
 // Returns nil, false if cov is nil, ragged, has zero dimension, is not
 // numerically symmetric, or if the eigendecomposition fails.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func WhiteningMatrix(cov [][]float64, eigFloor float64) ([][]float64, bool) {
 	d := len(cov)
 	if d == 0 {
@@ -106,6 +108,8 @@ func WhiteningMatrix(cov [][]float64, eigFloor float64) ([][]float64, bool) {
 // V_orig = cov^{1/2} · V_white.
 //
 // The same eigFloor rule is applied for consistency with WhiteningMatrix.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func UnwhiteningMatrix(cov [][]float64, eigFloor float64) ([][]float64, bool) {
 	d := len(cov)
 	if d == 0 {

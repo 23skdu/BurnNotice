@@ -35,6 +35,8 @@ func NewConditionalSteerer() *ConditionalSteerer {
 }
 
 // Evaluate computes the gating multiplier in [0.0, 1.0] for the activation against the condition tree.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (cs *ConditionalSteerer) Evaluate(activation []float64, node ConditionNode) (float64, bool, error) {
 	if len(activation) == 0 {
 		return 0.0, false, fmt.Errorf("empty activation vector")

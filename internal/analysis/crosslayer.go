@@ -119,6 +119,8 @@ func (c *CrossLayerAlignmentAnalyzer) DirectionClusters(similarityThreshold floa
 
 // CKA computes Centered Kernel Alignment between two sets of layer activations.
 // Returns a value in [0,1] where 1 = identical representations.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func CKA(activationsA, activationsB [][]float64) float64 {
 	if len(activationsA) != len(activationsB) || len(activationsA) == 0 {
 		return 0

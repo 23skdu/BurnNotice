@@ -160,6 +160,8 @@ func GetArchitectureSpec(family ModelFamily, numLayers int) ArchitectureSpec {
 }
 
 // DetectModelFamily detects the model family from model ID, config.json, or tensor names.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func DetectModelFamily(modelID string, configJSON []byte, tensorNames []string) ArchitectureSpec {
 	numLayers := 32
 

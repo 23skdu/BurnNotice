@@ -278,8 +278,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] Add property-based tests for SAE metric ranges (`TestProperty_SAECosineAndMetricRanges`).
 - [x] Add property-based tests for angular drift bound (`TestProperty_AngularDriftBound`).
 - [x] Run `go test -shuffle=on` in CI to catch order-dependent tests.
-- [ ] Run `golangci-lint` with additional linters (gocyclo, gocognit, funlen).
-- [ ] Add code complexity thresholds to CI (max cyclomatic complexity 15).
+- [x] Run `golangci-lint` with additional linters (gocyclo, gocognit, funlen) plus nolintlint via `.golangci.yml`.
+- [x] Add code complexity thresholds to CI (max cyclomatic complexity 15 via `gocyclo` min-complexity 15 in `.golangci.yml`, enforced by `make lint` in CI and `verify.sh`; legacy complex functions carry explained `//nolint:gocyclo` exemptions).
 - [x] Target: 90+ fuzz targets across 34 packages (achieved: 92 targets).
 
 **Acceptance criteria**: 90+ fuzz targets; complexity thresholds enforced; shuffle tests in CI.

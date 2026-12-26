@@ -357,6 +357,8 @@ func (t *Tokenizer) parseNull() {
 }
 
 // parseNumber parses a JSON number value.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (t *Tokenizer) parseNumber() {
 	start := t.pos
 
@@ -457,6 +459,8 @@ func (e *SyntaxError) Error() string {
 }
 
 // unescapeString handles the slow path for strings with escape sequences.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func unescapeString(raw []byte) string {
 	buf := GetBuf()
 	defer PutBuf(buf, DefaultConfig.MaxBufferSize)
@@ -540,49 +544,60 @@ func Unescape(dst, raw []byte) int {
 	i := 0
 
 	for i < len(raw) {
-		if raw[i] == '\\' && i+1 < len(raw) {
-			i++
-			switch raw[i] {
-			case '"':
-				out = append(out, '"')
-			case '\\':
-				out = append(out, '\\')
-			case '/':
-				out = append(out, '/')
-			case 'b':
-				out = append(out, '\b')
-			case 'f':
-				out = append(out, '\f')
-			case 'n':
-				out = append(out, '\n')
-			case 'r':
-				out = append(out, '\r')
-			case 't':
-				out = append(out, '\t')
-			case 'u':
-				if i+4 < len(raw) {
-					code := parseHex4(raw[i+1 : i+5])
-					i += 4
-					if code < 0x80 {
-						// #nosec G115 -- bounds checked
-						out = append(out, byte(code))
-					} else if code < 0x800 {
-						// #nosec G115 -- bounds checked
-						out = append(out, byte(0xC0|code>>6), byte(0x80|code&0x3F))
-					} else {
-						// #nosec G115 -- bounds checked
-						out = append(out, byte(0xE0|code>>12), byte(0x80|code>>6&0x3F), byte(0x80|code&0x3F))
-					}
-				}
-			}
-			i++
-		} else {
+		if raw[i] != '\\' || i+1 >= len(raw) {
 			out = append(out, raw[i])
 			i++
+			continue
 		}
+		i++
+		if raw[i] == 'u' {
+			if i+4 < len(raw) {
+				code := parseHex4(raw[i+1 : i+5])
+				i += 4
+				out = appendCodePoint(out, code)
+			}
+		} else if b, ok := unescapeByte(raw[i]); ok {
+			out = append(out, b)
+		}
+		i++
 	}
 
 	return len(out)
+}
+
+func unescapeByte(c byte) (byte, bool) {
+	switch c {
+	case '"':
+		return '"', true
+	case '\\':
+		return '\\', true
+	case '/':
+		return '/', true
+	case 'b':
+		return '\b', true
+	case 'f':
+		return '\f', true
+	case 'n':
+		return '\n', true
+	case 'r':
+		return '\r', true
+	case 't':
+		return '\t', true
+	}
+	return 0, false
+}
+
+func appendCodePoint(out []byte, code rune) []byte {
+	if code < 0x80 {
+		// #nosec G115 -- bounds checked
+		return append(out, byte(code))
+	}
+	if code < 0x800 {
+		// #nosec G115 -- bounds checked
+		return append(out, byte(0xC0|code>>6), byte(0x80|code&0x3F))
+	}
+	// #nosec G115 -- bounds checked
+	return append(out, byte(0xE0|code>>12), byte(0x80|code>>6&0x3F), byte(0x80|code&0x3F))
 }
 
 // UnsafeString creates a string from bytes without copying.

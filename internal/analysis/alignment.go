@@ -160,6 +160,7 @@ func (d *AlignmentImprintDetector) computeDirectionStability() float64 {
 	return 1.0 / (1.0 + variance)
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *AlignmentImprintDetector) computeSingularValues() []float64 {
 	if len(d.layerDirections) < 2 {
 		return nil

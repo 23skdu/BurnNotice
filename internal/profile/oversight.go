@@ -23,6 +23,8 @@ func NewOversightAblator(directions map[int][]float64) *OversightAblator {
 
 // ExtractOversightDirection extracts the oversight sensitivity direction layer-by-layer
 // using the difference-in-means (DIM) method from monitored and deployed activations.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func ExtractOversightDirection(monitoredActs, deployedActs [][][]float64) (map[int][]float64, error) {
 	if len(monitoredActs) == 0 || len(deployedActs) == 0 {
 		return nil, errors.New("empty activation sets")

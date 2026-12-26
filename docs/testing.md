@@ -167,10 +167,23 @@ To regenerate the coverage profile without enforcing:
 make test-coverage   # writes coverage.out + coverage.html
 ```
 
+## Code Complexity Thresholds
+
+Complexity checks run via `golangci-lint` (`make lint`, enforced in `.golangci.yml` and wired into `scripts/verify.sh`, `make ci-local`, and CI's `make lint` step).
+
+| Linter | Threshold | Scope |
+| --- | --- | --- |
+| `gocyclo` | max cyclomatic complexity **15** | Non-test, non-generated functions |
+| `gocognit` | max cognitive complexity **100** | Non-test, non-generated functions |
+| `funlen` | max **300** lines / **200** statements | Non-test, non-generated functions |
+| `nolintlint` | specific linter + explanation, no unused directives | All files |
+
+Any new or modified function must stay at cyclomatic complexity ≤15. Legacy routines above 15 carry narrow `//nolint:gocyclo` justifications for future decomposition; file-level exemptions are not allowed. Unit tests also run in shuffled order (`make test-shuffle`, enforced in CI).
+
 ### Coverage trend tracking
 
 `make coverage-baseline` records per-package statement coverage in `docs/coverage/baseline.txt`. `make coverage-trend` fails if any package drops below its recorded baseline (implemented in `scripts/coverage-trend.sh`). CI runs `make coverage-trend` as the **Coverage Trend Gate** immediately after the per-package floor gate.
 
 ### Local CI mirror
 
-`make ci-local` runs the CI gate matrix locally: formatting, vet (including cross-platform), lint, security, race tests, coverage floor and trend gates, accuracy and oracle gates, profiling, `make bench-regression`, fuzz smoke (`CI_FUZZ_TIME`, default 1s), and `make lean-verify`.
+`make ci-local` runs the CI gate matrix locally: formatting, vet (including cross-platform), lint (with complexity thresholds), security, race tests, shuffled unit tests, coverage floor and trend gates, accuracy and oracle gates, profiling, `make bench-regression`, fuzz smoke (`CI_FUZZ_TIME`, default 1s), and `make lean-verify`.

@@ -60,6 +60,8 @@ func Covariance(data [][]float64) [][]float64 {
 //
 // Reference: Ledoit & Wolf (2004) "A well-conditioned estimator for
 // large-dimensional covariance matrices", Journal of Multivariate Analysis.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func ShrinkageCovariance(data [][]float64, shrinkage float64) [][]float64 {
 	n := len(data)
 	if n < 2 {

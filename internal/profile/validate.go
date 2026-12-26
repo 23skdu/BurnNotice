@@ -77,6 +77,7 @@ func (v *Validator) Validate(profile *ModelProfile, dataset *datasets.Dataset) [
 	return results
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (v *Validator) computeMetrics(dirName string, scores []float64, labels []bool) ValidationResult {
 	if len(scores) < 2 {
 		return ValidationResult{DirectionName: dirName}

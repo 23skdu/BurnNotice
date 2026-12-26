@@ -12,6 +12,8 @@ import (
 //
 // As alpha → 0, this reduces to standard orthogonal projection.
 // As alpha → ∞, the projection shrinks to zero.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func RidgeRegularizedProjection(W []float64, V_k [][]float64, alpha float64) ([]float64, error) {
 	d := len(W)
 	k := len(V_k)

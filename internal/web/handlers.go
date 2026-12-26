@@ -317,6 +317,8 @@ func (h *Handlers) CancelJob() http.HandlerFunc {
 }
 
 // ScoreActivation evaluates an activation/prompt payload through sanitizer, shield, async scorer, and policy engine.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (h *Handlers) ScoreActivation() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

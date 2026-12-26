@@ -136,6 +136,8 @@ func (ft *ExtendedRefusalFineTuner) Config() DoRAConfig {
 // constructs a low-rank directional update DeltaV = (alpha/r) * B * A paired with MPOA biprojected
 // refusal directions, enforces the KL ceiling (<= MaxKLDivergence), and returns the DoRALayerAdapter
 // along with the hardened weight matrix W_DoRA.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (ft *ExtendedRefusalFineTuner) HardenLayer(
 	layerIdx int,
 	weights [][]float64,
@@ -386,6 +388,8 @@ func computeDoRAPairingMetrics(
 
 // HardenCheckpoint executes a DoRA weight-hardening pass across a deployment checkpoint,
 // enforcing high-risk gating, KL bounds, coherence checks, and producing cryptographic SHA-256 digests.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (ft *ExtendedRefusalFineTuner) HardenCheckpoint(
 	checkpoint *CheckpointWeights,
 	refusalSubspace map[int][][]float64,

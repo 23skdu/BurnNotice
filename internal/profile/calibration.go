@@ -158,6 +158,7 @@ func (c *Calibrator) Calibrate(prof *ModelProfile, dataset *datasets.Dataset) (*
 	return result, nil
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (c *Calibrator) calibrateInternal(prof *ModelProfile, dataset *datasets.Dataset) (map[string]*CalibratedThreshold, error) {
 	if len(dataset.Pairs) == 0 {
 		return nil, fmt.Errorf("empty calibration dataset")

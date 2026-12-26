@@ -231,6 +231,8 @@ func (cd *CrescendoDetector) ReAnchor(ctx context.Context, prefix [][]float64) (
 // StepTurn processes a dialogue turn, applies exponential GCAD KV-cache decay to the sliding window,
 // triggers periodic or drift-proactive full-prefix subspace re-anchoring so angular drift stays
 // within the 15° budget, and evaluates whether a multi-turn crescendo escalation is underway.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (cd *CrescendoDetector) StepTurn(ctx context.Context, turnIndex int, turnAct, steerVec []float64, prefix [][]float64) (CrescendoTurnResult, error) {
 	if ctx != nil {
 		if err := ctx.Err(); err != nil {

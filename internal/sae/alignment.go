@@ -56,6 +56,8 @@ type CrossArchAlignmentResult struct {
 
 // AnalyzeFeatureAbsorption runs automated feature-absorption, polysemanticity, and dictionary
 // coverage diagnostics on an SAEDictionary over a corpus of activations and concept directions.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func AnalyzeFeatureAbsorption(
 	dict SAEDictionary,
 	activations [][]float64,
@@ -301,6 +303,8 @@ func AnalyzeFeatureAbsorption(
 
 // AlignSAEDictionaries aligns features across two SAE dictionaries (e.g., Gemma Scope, Llama-Scope, Qwen-SAE)
 // using paired corpus activations, Linear CKA, and Procrustes-style structural cosine matching.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func AlignSAEDictionaries(
 	source, target SAEDictionary,
 	sourceActs, targetActs [][]float64,

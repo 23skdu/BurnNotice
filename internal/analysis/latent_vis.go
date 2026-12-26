@@ -159,6 +159,8 @@ func DefaultVisualizerConfig() LatentVisualizerConfig {
 // ProjectLatentSpace projects high-dimensional activations into a 2D semantic subspace.
 // If basisX and basisY are provided, activations are orthogonally projected onto them.
 // Otherwise, PCA (SVD) is performed across the points to find the top-2 principal components.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func ProjectLatentSpace(points []LatentPoint, basisX, basisY []float64) (*LatentSpaceProjection, error) {
 	if len(points) == 0 {
 		return nil, fmt.Errorf("no points provided for latent space projection")
@@ -450,6 +452,8 @@ func BuildTokenTrajectories(points []LatentPoint) []TokenTrajectory {
 }
 
 // GenerateSVG renders a rich, high-resolution vector visualization of the latent space.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func GenerateSVG(proj *LatentSpaceProjection, cfg LatentVisualizerConfig) (string, error) {
 	if proj == nil {
 		return "", fmt.Errorf("nil projection supplied")

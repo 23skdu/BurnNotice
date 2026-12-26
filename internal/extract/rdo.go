@@ -83,6 +83,8 @@ func ComputeAUROC(posScores, negScores []float64) float64 {
 // Optimize refines a direction initialized from initDir (or PCA/DIM if empty)
 // using gradient descent on linear probe classification loss.
 // Returns the L2-normalized direction, the final AUROC, and ok=true on success.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (rdo *RefusalDirectionOptimizer) Optimize(positive, negative [][]float64, initDir []float64) ([]float64, float64, bool) {
 	if len(positive) == 0 || len(negative) == 0 {
 		return nil, 0, false

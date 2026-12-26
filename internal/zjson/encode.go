@@ -63,17 +63,11 @@ func (e *encoder) encodeValue(rv reflect.Value) error {
 		return e.encodeValue(rv.Elem())
 	}
 
+	if e.encodeScalar(rv) {
+		return nil
+	}
+
 	switch rv.Kind() {
-	case reflect.Bool:
-		e.encodeBool(rv.Bool())
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		e.encodeInt(rv.Int())
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		e.encodeUint(rv.Uint())
-	case reflect.Float32, reflect.Float64:
-		e.encodeFloat(rv.Float())
-	case reflect.String:
-		e.encodeString(rv.String())
 	case reflect.Slice:
 		if rv.Type().Elem().Kind() == reflect.Uint8 {
 			// []byte -> base64 string
@@ -92,6 +86,24 @@ func (e *encoder) encodeValue(rv reflect.Value) error {
 	}
 
 	return nil
+}
+
+func (e *encoder) encodeScalar(rv reflect.Value) bool {
+	switch rv.Kind() {
+	case reflect.Bool:
+		e.encodeBool(rv.Bool())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		e.encodeInt(rv.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		e.encodeUint(rv.Uint())
+	case reflect.Float32, reflect.Float64:
+		e.encodeFloat(rv.Float())
+	case reflect.String:
+		e.encodeString(rv.String())
+	default:
+		return false
+	}
+	return true
 }
 
 // encodeBool encodes a boolean value.

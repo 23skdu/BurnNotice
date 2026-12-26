@@ -300,6 +300,7 @@ func (l *SAELoader) LoadDictionary(path, configPath string) error {
 	return l.loadScopedDictionary(path, configPath, fam)
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (l *SAELoader) loadScopedDictionary(path, configPath string, defaultFamily SAEFamily) error {
 	w := &SAEWeights{Family: defaultFamily}
 	var cfgBytes []byte

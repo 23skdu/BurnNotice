@@ -33,6 +33,7 @@ type dashboardApp struct {
 	profMgr    *profile.Manager
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func buildDashboardApp() *dashboardApp {
 	ctx, cancel := context.WithCancel(context.Background())
 

@@ -98,6 +98,16 @@ func TestCoverageMore_UnescapeVariants(t *testing.T) {
 	if n := Unescape(buf, []byte(`abc\`)); string(buf[:n]) != `abc\` {
 		t.Errorf("Unescape trailing backslash = %q", string(buf[:n]))
 	}
+	// Short unicode escape and unknown escape sequence hit non-emitting branches.
+	if n := Unescape(buf, []byte(`a\u12`)); string(buf[:n]) != "a12" {
+		t.Errorf("Unescape short unicode = %q", string(buf[:n]))
+	}
+	if n := Unescape(buf, []byte(`a\qb`)); string(buf[:n]) != "ab" {
+		t.Errorf("Unescape unknown escape = %q", string(buf[:n]))
+	}
+	if b, ok := unescapeByte('z'); ok || b != 0 {
+		t.Errorf("unescapeByte(z) = %v, %v", b, ok)
+	}
 }
 
 func TestCoverageMore_TokenizerErrors(t *testing.T) {

@@ -95,6 +95,8 @@ func (d *decoder) skipWhitespace() {
 }
 
 // decodeString decodes a JSON string into the given reflect.Value.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) decodeString(rv reflect.Value) error {
 	if d.src[d.pos] != '"' {
 		return &SyntaxError{Offset: d.pos, Msg: "expected '\"'"}
@@ -216,6 +218,8 @@ func indexOfCommaDecode(s string) int {
 }
 
 // decodeObjectToMap decodes a JSON object into a map.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) decodeObjectToMap(rv reflect.Value) error {
 	if rv.IsNil() {
 		rv.Set(reflect.MakeMap(rv.Type()))
@@ -347,6 +351,8 @@ func setMapKey(keyVal reflect.Value, keyStr string) error {
 }
 
 // decodeObjectToStruct decodes a JSON object into a struct.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) decodeObjectToStruct(rv reflect.Value) error {
 	// Build field index for fast lookup
 	typ := rv.Type()
@@ -479,6 +485,8 @@ func (d *decoder) decodeObjectToInterface(rv reflect.Value) error {
 }
 
 // decodeObjectToMapAny decodes into map[string]any.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) decodeObjectToMapAny(result map[string]any) error {
 	if d.pos < len(d.src) && d.src[d.pos] == '}' {
 		d.pos++
@@ -765,6 +773,8 @@ func (d *decoder) decodeNull(_ reflect.Value) error {
 }
 
 // decodeNumber decodes a JSON number.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) decodeNumber(rv reflect.Value) error {
 	start := d.pos
 
@@ -835,6 +845,8 @@ func (d *decoder) decodeNumber(rv reflect.Value) error {
 }
 
 // decodeValueAny decodes a JSON value into an any.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) decodeValueAny(v *any) error {
 	d.skipWhitespace()
 	if d.pos >= len(d.src) {
@@ -956,6 +968,8 @@ func (d *decoder) decodeValueAny(v *any) error {
 }
 
 // skipValue skips a JSON value without parsing it.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (d *decoder) skipValue() error {
 	d.skipWhitespace()
 	if d.pos >= len(d.src) {

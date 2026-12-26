@@ -58,6 +58,7 @@ func (b *longbowBackend) RecordIntervention(intervention Intervention) error {
 	return nil
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (b *longbowBackend) QueryAlerts(filter AlertFilter) ([]Alert, error) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()

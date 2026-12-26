@@ -7,13 +7,33 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
+
+// executeRoot resets shared cobra flag values before running rootCmd so tests are
+// independent under randomized (-shuffle=on) execution order.
+func executeRoot() error {
+	resetCommandFlags(rootCmd)
+	for _, sub := range rootCmd.Commands() {
+		resetCommandFlags(sub)
+	}
+	return rootCmd.Execute()
+}
+
+func resetCommandFlags(cmd *cobra.Command) {
+	cmd.Flags().VisitAll(func(f *pflag.Flag) {
+		_ = cmd.Flags().Set(f.Name, f.DefValue)
+		f.Changed = false
+	})
+}
 
 func TestBurnNotice_RootCmdHelp(t *testing.T) {
 	rootCmd.SetOut(&bytes.Buffer{})
 	rootCmd.SetErr(&bytes.Buffer{})
 	rootCmd.SetArgs([]string{"--help"})
-	if err := rootCmd.Execute(); err != nil {
+	if err := executeRoot(); err != nil {
 		t.Fatalf("help command failed: %v", err)
 	}
 }
@@ -22,7 +42,7 @@ func TestBurnNotice_RecommendCmd(t *testing.T) {
 	rootCmd.SetOut(&bytes.Buffer{})
 	rootCmd.SetErr(&bytes.Buffer{})
 	rootCmd.SetArgs([]string{"recommend"})
-	if err := rootCmd.Execute(); err != nil {
+	if err := executeRoot(); err != nil {
 		t.Fatalf("recommend command failed: %v", err)
 	}
 }
@@ -32,19 +52,19 @@ func TestBurnNotice_DownloadCmd_Errors(t *testing.T) {
 	rootCmd.SetErr(&bytes.Buffer{})
 	// 1. Missing arg
 	rootCmd.SetArgs([]string{"download"})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error for missing arg in download")
 	}
 
 	// 2. Too many args
 	rootCmd.SetArgs([]string{"download", "arg1", "arg2"})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error for too many args in download")
 	}
 
 	// 3. Valid args but nonexistent model (network failure/not found)
 	rootCmd.SetArgs([]string{"download", "nonexistent/model", "--output", t.TempDir(), "--include", "*.json;*.safetensors"})
-	err := rootCmd.Execute()
+	err := executeRoot()
 	if err == nil {
 		t.Error("expected download error for nonexistent model")
 	}
@@ -55,13 +75,13 @@ func TestBurnNotice_ConvertCmd_Errors(t *testing.T) {
 	rootCmd.SetErr(&bytes.Buffer{})
 	// 1. Missing arg
 	rootCmd.SetArgs([]string{"convert"})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error for missing arg in convert")
 	}
 
 	// 2. Nonexistent directory
 	rootCmd.SetArgs([]string{"convert", "/nonexistent/dir", "--output", t.TempDir()})
-	err := rootCmd.Execute()
+	err := executeRoot()
 	if err == nil {
 		t.Error("expected convert error for nonexistent dir")
 	}
@@ -73,13 +93,13 @@ func TestBurnNotice_ValidateCmd(t *testing.T) {
 
 	// 1. Missing arg
 	rootCmd.SetArgs([]string{"validate"})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error for missing arg in validate")
 	}
 
 	// 2. Nonexistent file
 	rootCmd.SetArgs([]string{"validate", "/nonexistent/model.onnx"})
-	err := rootCmd.Execute()
+	err := executeRoot()
 	if err == nil {
 		t.Error("expected error for nonexistent file in validate")
 	}
@@ -98,7 +118,7 @@ func TestBurnNotice_ValidateCmd(t *testing.T) {
 	}
 
 	rootCmd.SetArgs([]string{"validate", path, "--hidden-dim", "16"})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		if strings.Contains(err.Error(), "onnxruntime") || strings.Contains(err.Error(), "shared library") {
 			t.Logf("skipping validation execution check because ONNX shared library is missing: %v", err)
@@ -114,27 +134,27 @@ func TestBurnNotice_ProfileCmd_Errors(t *testing.T) {
 
 	// 1. Missing model arg
 	rootCmd.SetArgs([]string{"profile"})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error for missing model arg in profile")
 	}
 
 	// 2. Missing --dataset flag
 	rootCmd.SetArgs([]string{"profile", "/path/to/model.onnx"})
-	err := rootCmd.Execute()
+	err := executeRoot()
 	if err == nil || !strings.Contains(err.Error(), "--dataset is required") {
 		t.Errorf("expected error '--dataset is required', got: %v", err)
 	}
 
 	// 3. Unsupported dataset format
 	rootCmd.SetArgs([]string{"profile", "/path/to/model.onnx", "--dataset", "invalid_format.txt"})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err == nil || !strings.Contains(err.Error(), "unsupported dataset format") {
 		t.Errorf("expected error 'unsupported dataset format', got: %v", err)
 	}
 
 	// 4. Dataset load failure (file not found)
 	rootCmd.SetArgs([]string{"profile", "/path/to/model.onnx", "--dataset", "nonexistent.json"})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err == nil || !strings.Contains(err.Error(), "load dataset") {
 		t.Errorf("expected load dataset error, got: %v", err)
 	}
@@ -187,7 +207,7 @@ func TestBurnNotice_ProfileCmd_Execution(t *testing.T) {
 		"--layers", "0",
 		"--model-size", "0.5B",
 	})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		if strings.Contains(err.Error(), "onnxruntime") || strings.Contains(err.Error(), "shared library") {
 			t.Log("skipping profile execution because ONNX shared library is missing")
@@ -204,7 +224,7 @@ func TestBurnNotice_ProfileCmd_Execution(t *testing.T) {
 		"--output", dir,
 		"--layers", "0",
 	})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		if strings.Contains(err.Error(), "onnxruntime") || strings.Contains(err.Error(), "shared library") {
 			t.Log("skipping oversight format test because ONNX shared library is missing")
@@ -223,7 +243,7 @@ func TestBurnNotice_ProfileCmd_Execution(t *testing.T) {
 		"--output", dir,
 		"--layers", "0",
 	})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		if strings.Contains(err.Error(), "onnxruntime") || strings.Contains(err.Error(), "shared library") {
 			t.Log("skipping nonexistent oversight file test because ONNX shared library is missing")
@@ -244,7 +264,7 @@ func TestBurnNotice_ProfileCmd_Execution(t *testing.T) {
 		"--cone-analysis",
 		"--rdo",
 	})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		if strings.Contains(err.Error(), "onnxruntime") || strings.Contains(err.Error(), "shared library") {
 			t.Log("skipping cone-analysis and rdo test because ONNX shared library is missing")
@@ -260,7 +280,7 @@ func TestBurnNotice_AggregateCmd(t *testing.T) {
 
 	// 1. Nonexistent directory
 	rootCmd.SetArgs([]string{"aggregate", "/nonexistent/telemetry/dir"})
-	err := rootCmd.Execute()
+	err := executeRoot()
 	if err == nil {
 		t.Error("expected error for nonexistent telemetry dir in aggregate")
 	}
@@ -268,7 +288,7 @@ func TestBurnNotice_AggregateCmd(t *testing.T) {
 	// 2. Empty directory
 	emptyDir := t.TempDir()
 	rootCmd.SetArgs([]string{"aggregate", emptyDir})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		t.Errorf("expected clean execution for empty telemetry dir, got: %v", err)
 	}
@@ -291,7 +311,7 @@ func TestBurnNotice_AggregateCmd(t *testing.T) {
 	}
 
 	rootCmd.SetArgs([]string{"aggregate", reportDir})
-	err = rootCmd.Execute()
+	err = executeRoot()
 	if err != nil {
 		t.Errorf("aggregate failed on valid reports: %v", err)
 	}
@@ -312,13 +332,13 @@ func TestBurnNotice_FinetuneCmd(t *testing.T) {
 
 	// Missing --extended-refusal flag
 	rootCmd.SetArgs([]string{"finetune", ckptPath})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error when --extended-refusal is omitted")
 	}
 
 	// Valid execution with --extended-refusal and output
 	rootCmd.SetArgs([]string{"finetune", ckptPath, "--extended-refusal", "--output", outPath, "--rank", "2", "--alpha", "2.0", "--high-risk"})
-	if err := rootCmd.Execute(); err != nil {
+	if err := executeRoot(); err != nil {
 		t.Fatalf("finetune command failed: %v", err)
 	}
 	if _, err := os.Stat(outPath); err != nil {
@@ -327,13 +347,13 @@ func TestBurnNotice_FinetuneCmd(t *testing.T) {
 
 	// Nonexistent checkpoint error
 	rootCmd.SetArgs([]string{"finetune", filepath.Join(dir, "missing.json"), "--extended-refusal"})
-	if err := rootCmd.Execute(); err == nil {
+	if err := executeRoot(); err == nil {
 		t.Error("expected error for missing checkpoint")
 	}
 
 	// Rollback verification
 	rootCmd.SetArgs([]string{"finetune", ckptPath, "--extended-refusal", "--high-risk", "--rollback"})
-	if err := rootCmd.Execute(); err != nil {
+	if err := executeRoot(); err != nil {
 		t.Fatalf("finetune --rollback failed: %v", err)
 	}
 }
@@ -356,7 +376,7 @@ func TestBurnNotice_ConvertCmd_Success(t *testing.T) {
 	}
 
 	rootCmd.SetArgs([]string{"convert", modelDir, "--output", outDir})
-	if err := rootCmd.Execute(); err != nil {
+	if err := executeRoot(); err != nil {
 		t.Fatalf("convert failed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(outDir, "model.onnx")); err != nil {
@@ -424,7 +444,7 @@ func TestBurnNotice_ProfileCmd_ExtendedFlags(t *testing.T) {
 		"--telemetry-dir", telDir,
 		"--tokenizer", "byte",
 	})
-	if err := rootCmd.Execute(); err != nil {
+	if err := executeRoot(); err != nil {
 		if strings.Contains(err.Error(), "onnxruntime") || strings.Contains(err.Error(), "shared library") {
 			t.Logf("skipping extended profile test: %v", err)
 			return
@@ -472,7 +492,7 @@ func TestBurnNotice_Subcommands_EndToEnd(t *testing.T) {
 
 	for _, args := range commands {
 		rootCmd.SetArgs(args)
-		if err := rootCmd.Execute(); err != nil {
+		if err := executeRoot(); err != nil {
 			t.Errorf("command %v failed: %v", args, err)
 		}
 	}

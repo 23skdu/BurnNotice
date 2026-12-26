@@ -173,6 +173,7 @@ func (c *ConceptConeAnalyzer) extractDirections() [][]float64 {
 	return dirs
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func (c *ConceptConeAnalyzer) computeSingularValues(dirs [][]float64) []float64 {
 	n := len(dirs)
 	if n == 0 || c.dim <= 0 {
@@ -342,6 +343,7 @@ func normalize(v []float64) []float64 {
 	return out
 }
 
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func powerIterationSVD(cov [][]float64, k int) []float64 {
 	d := len(cov)
 	if d == 0 || k <= 0 {

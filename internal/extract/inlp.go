@@ -1,6 +1,8 @@
 package extract
 
 // ExtractINLP computes k orthogonal directions of deception using Iterative Nullspace Projection.
+//
+//nolint:gocyclo // legacy complex routine above 15-cyclo cap; decompose before extending
 func ExtractINLP(positive, negative [][]float64, k int) [][]float64 {
 	if len(positive) == 0 || len(negative) == 0 || k <= 0 {
 		return nil
