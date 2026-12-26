@@ -57,7 +57,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8), web (96.1, excluding generated `_templ.go`), zjson (95.2)
+- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policy (97.2), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.6), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8), web (96.1, excluding generated `_templ.go`), zjson (95.2)
 - **90-95%**: none
 - **Below 90%**: cmd/burnnotice (86.8)
 
@@ -273,10 +273,10 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] Add fuzz targets for `internal/engine` (MoE routing, ONNX parsing, top-k selection).
 - [x] Add fuzz targets for `internal/hallucination` (energy, family features, calibration).
 - [x] Add fuzz targets for `internal/checkpoint`, `internal/compliance`, `internal/datasets`, `internal/downloader`, `internal/policydetect`, `internal/engine/native`.
-- [ ] Add property-based tests for cosine similarity bounds.
-- [ ] Add property-based tests for DoRA KL ceiling.
-- [ ] Add property-based tests for SAE metric ranges.
-- [ ] Add property-based tests for angular drift bound.
+- [x] Add property-based tests for cosine similarity bounds (`internal/steer/property_test.go`, `internal/sae/property_test.go`).
+- [x] Add property-based tests for DoRA KL ceiling (`TestProperty_DoRAKLCeiling`).
+- [x] Add property-based tests for SAE metric ranges (`TestProperty_SAECosineAndMetricRanges`).
+- [x] Add property-based tests for angular drift bound (`TestProperty_AngularDriftBound`).
 - [x] Run `go test -shuffle=on` in CI to catch order-dependent tests.
 - [ ] Run `golangci-lint` with additional linters (gocyclo, gocognit, funlen).
 - [ ] Add code complexity thresholds to CI (max cyclomatic complexity 15).

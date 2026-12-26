@@ -21,7 +21,7 @@ burnnotice/internal/policydetect 98.08
 burnnotice/internal/profile 98.08
 burnnotice/internal/profiler 100.00
 burnnotice/internal/registry 100.00
-burnnotice/internal/sae 95.11
+burnnotice/internal/sae 95.62
 burnnotice/internal/scheduler 100.00
 burnnotice/internal/scoring 96.39
 burnnotice/internal/steer 97.81
