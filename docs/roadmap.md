@@ -93,7 +93,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 - [x] `internal/steer` (93.9% → 97.8%): cover adversarial shield defaults/branches, CAST gating errors, coherence/commitment boundaries, crescendo and KV-cache edge cases, quantization/dispatcher/DoRA error paths.
 - [x] `internal/analysis` (93.1% → 95.6%): cover CKA degenerate inputs, alignment/cross-layer boundaries, separation/KL error paths, latent visualizer NaN/ragged vectors, concept cone helpers.
-- [ ] `internal/scoring` (92.8%): cover async scorer error paths, pooled buffer exhaustion, noise injection edge cases.
+- [x] `internal/scoring` (92.8% → 96.4%): cover aggregator missing-metric/default-alpha branches, async scorer latency and capacity bypass, pooled buffers, worker shutdown.
 - [ ] `internal/sae` (92.4%): cover loader error paths, absorption diagnostics with empty features, alignment edge cases.
 - [ ] `internal/engine` (91.8%): cover MoE routing with zero experts, ONNX session fallback, native kernel edge cases.
 - [ ] `internal/extract` (92.3%): cover transfer learning with mismatched dimensions, direction extraction failures.
