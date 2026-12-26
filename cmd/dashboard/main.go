@@ -27,8 +27,10 @@ import (
 )
 
 type dashboardApp struct {
-	handler http.Handler
-	closeFn func()
+	handler    http.Handler
+	closeFn    func()
+	killSwitch *policy.KillSwitch
+	profMgr    *profile.Manager
 }
 
 func buildDashboardApp() *dashboardApp {
@@ -172,16 +174,22 @@ func buildDashboardApp() *dashboardApp {
 	}
 
 	return &dashboardApp{
-		handler: handler,
-		closeFn: closeFn,
+		handler:    handler,
+		closeFn:    closeFn,
+		killSwitch: ks,
+		profMgr:    profMgr,
 	}
 }
 
-func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+func resolvePort() string {
+	if port := os.Getenv("PORT"); port != "" {
+		return port
 	}
+	return "8080"
+}
+
+func main() {
+	port := resolvePort()
 
 	app := buildDashboardApp()
 	defer app.closeFn()
