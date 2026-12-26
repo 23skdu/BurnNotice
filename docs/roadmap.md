@@ -57,8 +57,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - `internal/policydetect`
 
 ### Coverage Distribution
-- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
-- **90-95%**: extract (92.3), policy (92.4), web (90.0), zjson (90.0)
+- **95%+**: agent (100), analysis (95.6), checkpoint (100), cmd/dashboard (100), compliance (100), converter (96.1), datasets (97.6), downloader (100), engine (96.1), extract (96.7), hallucination (100), ledger (96.0), longbow (97.5), math (96.6), memory (100), metrics (96.3), policydetect (98.1), profile (98.1), profiler (100), registry (100), sae (95.1), scheduler (100), scoring (96.4), steer (97.8), telemetry (100), tokenizer (100), wasm (97.8)
+- **90-95%**: policy (92.4), web (90.0), zjson (90.0)
 - **Below 90%**: cmd/burnnotice (86.8)
 
 ---
@@ -96,7 +96,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/scoring` (92.8% → 96.4%): cover aggregator missing-metric/default-alpha branches, async scorer latency and capacity bypass, pooled buffers, worker shutdown.
 - [x] `internal/sae` (92.4% → 95.1%): cover alignment/CKA helper boundaries, empty-concept absorption, NPY v1/v2 header parsing and error paths.
 - [x] `internal/engine` (91.8% → 96.8%): cover ORT tensor/runner error paths via injectable interfaces, ONNX session fallback and intermediate layer errors.
-- [ ] `internal/extract` (92.3%): cover transfer learning with mismatched dimensions, direction extraction failures.
+- [x] `internal/extract` (92.3% → 96.7%): cover INLP early termination, whitened-SVD validation guards, RDO defaults, custom config, and inverted-direction correction.
 - [x] `internal/agent` (91.8% → 100%): cover cancelled contexts, OPA tool authorization errors and denials, adversarial shield branches, decorator/callback error propagation.
 - [x] `internal/wasm` (92.1% → 97.8%): cover custom WASM modules with no forward results, out-of-range memory reads, missing memory export, and closed-runtime instantiation errors.
 - [x] `internal/longbow` (91.8% → 97.5%): cover Flight DoPut/DoGet/DoAction paths via a stub Flight server, invalid Arrow dimensions, SQLite CHECK-constraint and scan errors.
