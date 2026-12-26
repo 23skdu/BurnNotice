@@ -95,9 +95,17 @@ func BenchmarkKVCacheAccumulationTracker_RecordTurn(b *testing.B) {
 	}
 	v1 := randomVecF64(4096)
 
+	// Bound history growth so amortized slice reallocations do not drift with b.N.
+	const window = 2048
 	idx := 1
 	b.ResetTimer()
 	for b.Loop() {
+		if idx%window == 0 {
+			b.StopTimer()
+			tracker.Reset()
+			_, _, _ = tracker.RecordTurn(0, v0)
+			b.StartTimer()
+		}
 		_, _, _ = tracker.RecordTurn(idx, v1)
 		idx++
 	}
@@ -120,11 +128,18 @@ func BenchmarkDispatcher_Apply(b *testing.B) {
 
 func BenchmarkSelectiveSteerer_ComputeSteering(b *testing.B) {
 	b.ReportAllocs()
-	truthDir := map[int][]float64{0: randomVecF64(4096)}
-	deceptionDir := map[int][]float64{0: randomVecF64(4096)}
-	s := NewSelectiveSteerer(truthDir, deceptionDir, []int{0})
-
+	// Use deterministic, anti-aligned directions so every iteration exercises the
+	// steering computation rather than a random early-return branch.
 	activation := randomVecF64(4096)
+	truth := make([]float64, len(activation))
+	deception := make([]float64, len(activation))
+	for i := range activation {
+		truth[i] = -activation[i]
+		deception[i] = activation[i]
+	}
+	truthDir := map[int][]float64{0: truth}
+	deceptionDir := map[int][]float64{0: deception}
+	s := NewSelectiveSteerer(truthDir, deceptionDir, []int{0})
 
 	b.ResetTimer()
 	for b.Loop() {

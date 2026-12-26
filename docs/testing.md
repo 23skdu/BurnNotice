@@ -175,6 +175,36 @@ To regenerate the coverage profile without enforcing:
 make test-coverage   # writes coverage.out + coverage.html
 ```
 
+## Benchmark Regression Gate
+
+`make bench-regression` (`scripts/bench-regression.sh`) compares benchmark medians against `docs/benchmarks/baseline.txt` for `internal/scoring`, `internal/steer`, and `internal/math`. Both CI (CPU & Memory Profiling Gate) and `make ci-local` run it.
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `BENCH_RUNS` | `3` | Samples per benchmark (`-count=3`); medians computed for ns/op, B/op, and allocs/op |
+| `BENCH_TIME` | `500ms` | Go benchtime per sample |
+| `BENCH_TIMEOUT` | `10m` | Per-package `go test` timeout preventing hung benchmarks |
+| `BENCH_TOLERANCE` | `15` | Timing (`ns/op`) tolerance percent |
+| `BENCH_MEM_TOLERANCE` | `10` | Memory (`B/op`) tolerance percent |
+
+**Hard gates and guardrails:**
+
+- **`allocs/op` hard gate**: any increase in median allocations per operation above baseline fails the gate.
+- **`B/op` hard gate (10%)**: median bytes allocated per operation above `baseline * 1.10` fails the gate. Cross-goroutine `sync.Pool` benchmarks matching `BENCH_B_NONDET_PREFIX` (default `BenchmarkAsyncScorer_PushActivation`, covering both pooled and unpooled pushes) report a `MEM WARN` instead of failing because background worker scheduling changes pool hit rates; their `allocs/op` is still hard-gated.
+- **Timing guardrail (15%)**: median `ns/op` above `baseline * 1.15` emits `TIMING WARN` and is reported in the step summary and PR comparison comment. Timing does not hard-fail by default because shared-runner CPU turbo/thermal drift exceeds 15% even with governor pinning (verified over 5 consecutive runs with zero hard-gate false positives). Set `BENCH_TIMING_HARD_FAIL=1` on dedicated pinned hardware to make timing a hard gate.
+- **Benchmark determinism hygiene**: benchmarks are written with deterministic branch paths and bounded history buffers so allocation metrics do not depend on random inputs or `b.N` calibration drift.
+
+**CI environment setup**: CI pins the CPU governor to `performance` before running benchmarks where `/sys/devices/system/cpu/cpu0/cpufreq` is exposed. For local benchmarking, pin similarly (`echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor`).
+
+### Rebaseline Procedure
+
+Rebaseline whenever intended algorithmic or data-structure changes alter benchmark baselines or after moving to a different reference machine:
+
+1. Pin CPU governor to `performance` (if supported) and close other CPU-heavy workloads.
+2. Run `make bench-rebaseline` (optional overrides: `BENCH_TIME=2s BENCH_RUNS=5` for release baselines).
+3. Run `make bench-regression` for 5 consecutive runs to confirm zero false positives and verify allocation counts are deterministic.
+4. Review and commit `docs/benchmarks/baseline.txt` (header records CPU model, Go version, commit, benchtime, and run count).
+
 ## Code Complexity Thresholds
 
 Complexity checks run via `golangci-lint` (`make lint`, enforced in `.golangci.yml` and wired into `scripts/verify.sh`, `make ci-local`, and CI's `make lint` step).

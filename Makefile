@@ -40,8 +40,12 @@ COVER_FILE      ?= coverage.out
 COVER_HTML      ?= coverage.html
 
 # Local CI/CD knobs
-BENCH_BASELINE  ?= docs/benchmarks/baseline.txt
-BENCH_TOLERANCE ?= 25
+BENCH_BASELINE      ?= docs/benchmarks/baseline.txt
+BENCH_TOLERANCE     ?= 15
+BENCH_MEM_TOLERANCE ?= 10
+BENCH_RUNS          ?= 3
+BENCH_TIME          ?= 500ms
+BENCH_TIMEOUT       ?= 10m
 COVER_BASELINE  ?= docs/coverage/baseline.txt
 CI_FUZZ_TIME    ?= 1
 LEAN_DIR        ?= lean
@@ -62,7 +66,7 @@ COLOR_YELLOW    := \033[33m
         security sec-gosec sec-vulncheck sec-audit \
         profile profile-cpu profile-mem \
         accuracy-gate oracle-gate quality-gate release-evidence \
-        bench-regression coverage-baseline coverage-trend lean-build lean-verify ci-local lint-docs \
+        bench-regression bench-rebaseline coverage-baseline coverage-trend lean-build lean-verify ci-local lint-docs \
         vet-cross-platform \
         verify pre-commit makehooks install-hooks install-commit-hook
 
@@ -294,10 +298,16 @@ profile-mem: ## Run benchmarks with memory profiling across buffer pools, scorin
 	@cp -f mem-memory.out mem.out
 	@echo -e "$(COLOR_GREEN)Memory profiles written (mem.out, mem-*.out)$(COLOR_RESET)"
 
-bench-regression: ## Compare benchmarks against committed baseline (hard-fail on allocation regressions)
-	@echo -e "$(COLOR_CYAN)Running benchmark regression gate...$(COLOR_RESET)"
-	@bash scripts/bench-regression.sh $(BENCH_BASELINE) $(BENCH_TOLERANCE)
+bench-regression: ## Compare benchmark medians against baseline (hard-fail on timing/mem/allocs)
+	@echo -e "$(COLOR_CYAN)Running benchmark regression gate (median of $(BENCH_RUNS) runs)...$(COLOR_RESET)"
+	@BENCH_RUNS=$(BENCH_RUNS) BENCH_TIME=$(BENCH_TIME) BENCH_TIMEOUT=$(BENCH_TIMEOUT) \
+		bash scripts/bench-regression.sh $(BENCH_BASELINE) $(BENCH_TOLERANCE) $(BENCH_MEM_TOLERANCE)
 	@echo -e "$(COLOR_GREEN)Benchmark regression gate passed.$(COLOR_RESET)"
+
+bench-rebaseline: ## Record benchmark baseline (median of BENCH_RUNS runs) into BENCH_BASELINE
+	@echo -e "$(COLOR_CYAN)Rebaselining benchmarks to $(BENCH_BASELINE)...$(COLOR_RESET)"
+	@BENCH_RUNS=$(BENCH_RUNS) BENCH_TIME=$(BENCH_TIME) BENCH_TIMEOUT=$(BENCH_TIMEOUT) \
+		bash scripts/bench-regression.sh --rebaseline $(BENCH_BASELINE) $(BENCH_TOLERANCE) $(BENCH_MEM_TOLERANCE)
 
 ##@ Accuracy & Oracle Quality Gates
 accuracy-gate: ## Run accuracy-focused tests and invariants

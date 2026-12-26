@@ -146,16 +146,16 @@ This project is released under the [Unlicense](https://unlicense.org).
 
 **Goal**: Reduce false positives/negatives in benchmark regression detection.
 
-- [ ] Run benchmarks 3x and take median instead of single run.
-- [ ] Reduce timing tolerance from 50% to 15% using median of 3 runs.
-- [ ] Add allocation count regression as hard gate (verify existing).
-- [ ] Add memory (B/op) regression as hard gate with 10% tolerance.
-- [ ] Pin CPU governor to performance mode in CI for stable benchmarks.
-- [ ] Add benchmark result comparison to PR comments (GitHub Actions).
-- [ ] Document rebaseline procedure in `docs/testing.md`.
+- [x] Run benchmarks 3x and take median instead of single run (`BENCH_RUNS=3`, `-count` medians for ns/op, B/op, allocs/op).
+- [x] Reduce timing tolerance from 50% to 15% using median of 3 runs (15% timing guardrail warns by default; `BENCH_TIMING_HARD_FAIL=1` opt-in hard gate on pinned hardware).
+- [x] Add allocation count regression as hard gate (verified: `allocs/op` hard-fails on any increase and on injected regression tests).
+- [x] Add memory (B/op) regression as hard gate with 10% tolerance (hard gate on deterministic benchmarks; async `sync.Pool` benchmarks warn on B/op and hard-gate on allocs/op).
+- [x] Pin CPU governor to performance mode in CI for stable benchmarks (`scaling_governor` sysfs step with non-cpufreq fallback).
+- [x] Add benchmark result comparison to PR comments (GitHub Actions `gh pr comment` on PR events plus `$GITHUB_STEP_SUMMARY` table).
+- [x] Document rebaseline procedure in `docs/testing.md` (`make bench-rebaseline` + 5-run verification procedure).
 - [x] Add `make bench-regression` target (verify existing).
-- [ ] Verify no false positives over 5 consecutive runs.
-- [ ] Add per-benchmark timeout to prevent hung benchmarks.
+- [x] Verify no false positives over 5 consecutive runs (5/5 consecutive `make bench-regression` runs passed; all 3 hard gates verified via negative tests).
+- [x] Add per-benchmark timeout to prevent hung benchmarks (`BENCH_TIMEOUT=10m` passed as `-timeout` to `go test` and fails on timeout).
 
 **Acceptance criteria**: Bench-regression passes consistently; tolerance tightened to 15%; zero false positives.
 

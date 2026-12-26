@@ -7,6 +7,9 @@ jobs:
   quality-gates:
     name: Lint, Test, Accuracy & Oracle Gates
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
@@ -41,12 +44,31 @@ jobs:
       run: make accuracy-gate
     - name: Oracle Gate (deterministic golden tests, -count=2)
       run: make oracle-gate
+    - name: Pin CPU Governor to Performance
+      run: |
+        if [ -d /sys/devices/system/cpu/cpu0/cpufreq ]; then
+          echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor || true
+          cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor || true
+        else
+          echo "cpufreq governor interface not exposed on this runner; continuing"
+        fi
     - name: CPU & Memory Profiling Gate
-      run: 'make profile
-
-        bash scripts/bench-regression.sh docs/benchmarks/baseline.txt 25
-
-        '
+      env:
+        BENCH_SUMMARY_MD: /tmp/bench-summary.md
+      run: |
+        make profile
+        bash scripts/bench-regression.sh docs/benchmarks/baseline.txt 15 10
+        if [ -f /tmp/bench-summary.md ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          cat /tmp/bench-summary.md >> "$GITHUB_STEP_SUMMARY"
+        fi
+    - name: Post Benchmark Comparison to PR
+      if: github.event_name == 'pull_request' && always()
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ -f /tmp/bench-summary.md ]; then
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file /tmp/bench-summary.md
+        fi
     - name: Fuzz Smoke Gate
       run: make test-fuzz FUZZ_TIME=1
     - name: Generate Release Evidence Bundle
