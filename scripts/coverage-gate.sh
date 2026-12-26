@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Per-package statement-coverage gate for BurnNotice.
 # Excludes generated packages (internal/onnxpb, templates) and untestable main.go.
-# Floors: internal/* = 90%, cmd/* = 85%.
+# Floors: internal/* = 95%, cmd/* = 90%.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -15,15 +15,15 @@ while IFS= read -r pkg; do
 	case "$pkg" in
 		*/onnxpb|*/templates) continue ;;
 	esac
-	threshold=90
+	threshold=95
 	case "$pkg" in
-		*/cmd/*) threshold=85 ;;
-		*/web) threshold=89 ;;
+		*/cmd/*) threshold=90 ;;
 	esac
 	# Compute statement coverage from the profile, excluding generated files.
 	cov=$(awk -v p="$pkg" -v thr="$threshold" '
 		NR > 1 {
 			file = $1
+			sub(/:.*/, "", file)
 			# Skip generated files.
 			if (file ~ /_templ\.go$/ || file ~ /\.pb\.go$/) next
 			# Only count statements in this package.

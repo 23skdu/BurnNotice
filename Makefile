@@ -307,7 +307,7 @@ quality-gate: lint-full security accuracy-gate oracle-gate ## Run all quality ga
 	@echo -e "$(COLOR_GREEN)Quality gate passed.$(COLOR_RESET)"
 
 ci-local: ## Run the full CI gate matrix locally
-	$(MAKE) fmt-check vet vet-cross-platform lint security test-race test-coverage-gate \
+	$(MAKE) fmt-check vet vet-cross-platform lint security test-race test-coverage-gate coverage-trend \
 		accuracy-gate oracle-gate profile bench-regression lean-verify
 	$(MAKE) test-fuzz FUZZ_TIME=$(CI_FUZZ_TIME)
 	@echo -e "$(COLOR_GREEN)Local CI matrix passed.$(COLOR_RESET)"

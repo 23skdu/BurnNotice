@@ -149,9 +149,8 @@ BurnNotice enforces per-package statement coverage via `make test-coverage-gate`
 
 | Package group | Floor | Notes |
 | --- | --- | --- |
-| `internal/*` | 90% | All core packages |
-| `internal/web` | 89% | Unreachable JSON-marshal fallback branches |
-| `cmd/*` | 85% | Excludes untestable `main()` (0%) and scattered CLI error branches |
+| `internal/*` | 95% | All core packages |
+| `cmd/*` | 90% | `cmd/burnnotice` and `cmd/dashboard` |
 | `internal/onnxpb`, `templates` | exempt | Generated code |
 
 Generated files (`*_templ.go`, `*.pb.go`) are excluded from the calculation. The gate is wired into `scripts/verify.sh` and `.github/workflows/ci.yml`.
@@ -170,8 +169,8 @@ make test-coverage   # writes coverage.out + coverage.html
 
 ### Coverage trend tracking
 
-`make coverage-baseline` records per-package statement coverage in `docs/coverage/baseline.txt`. `make coverage-trend` fails if any package drops below its recorded baseline (implemented in `scripts/coverage-trend.sh`).
+`make coverage-baseline` records per-package statement coverage in `docs/coverage/baseline.txt`. `make coverage-trend` fails if any package drops below its recorded baseline (implemented in `scripts/coverage-trend.sh`). CI runs `make coverage-trend` as the **Coverage Trend Gate** immediately after the per-package floor gate.
 
 ### Local CI mirror
 
-`make ci-local` runs the CI gate matrix locally: formatting, vet (including cross-platform), lint, security, race tests, coverage gate, accuracy and oracle gates, profiling, `make bench-regression`, fuzz smoke (`CI_FUZZ_TIME`, default 1s), and `make lean-verify`.
+`make ci-local` runs the CI gate matrix locally: formatting, vet (including cross-platform), lint, security, race tests, coverage floor and trend gates, accuracy and oracle gates, profiling, `make bench-regression`, fuzz smoke (`CI_FUZZ_TIME`, default 1s), and `make lean-verify`.

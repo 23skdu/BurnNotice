@@ -38,7 +38,7 @@ This project is released under the [Unlicense](https://unlicense.org).
 | # | Area | Current State | Gap | Severity |
 |---|------|---------------|-----|----------|
 | 1 | Lean proof completeness | 0 `sorry` in project; CKA/Covariance/Biprojection are stubs (restate hypotheses) | Substantive proofs needed | Medium |
-| 2 | Test coverage | Internal 90-95%; cmd/burnnotice 85.8% | Push to 95%+; 6 packages lack fuzz targets | Medium |
+| 2 | Test coverage | All internal packages ≥95%; cmd/burnnotice 90.4% (Step 2 complete) | All packages reach ≥95% internal / ≥90% cmd; gate raised | Medium |
 | 3 | E2E testing | 8 Playwright specs exist | Never verified running; likely stale selectors | High |
 | 4 | Performance regression | 50% timing tolerance, single-run methodology | Too loose; noisy; allocation-only hard gate | Medium |
 | 5 | Documentation accuracy | README says 72-73 fuzz (actual 76); testing.md says 72 (actual 76) | Minor inaccuracies | Low |
@@ -109,8 +109,8 @@ This project is released under the [Unlicense](https://unlicense.org).
 - [x] `internal/web` (91.7% → 96.1%, excluding generated `_templ.go` per coverage scripts): cover ScoreActivation body/shield/pool/scorer branches, approvals GET/reject errors, and registry/ledger/CSV export paths.
 - [x] `internal/zjson` (90.0% → 95.2%): cover malformed tokenizer/decoder inputs, escape variants, reflection type mismatches, and encoder error propagation.
 - [x] `cmd/burnnotice` (85.8% → 90.4%): cover steer/eval/sae/policy/compliance/registry/ledger/runtime/download CLI input and error branches, plus ragged eval row validation.
-- [ ] Raise coverage gate thresholds: internal 95%, cmd 90%.
-- [ ] Wire local coverage trend tracking (`scripts/coverage-trend.sh`, `make coverage-trend`) into CI to fail on regression.
+- [x] Raise coverage gate thresholds: internal 95%, cmd 90%.
+- [x] Wire local coverage trend tracking (`scripts/coverage-trend.sh`, `make coverage-trend`) into CI to fail on regression.
 
 **Acceptance criteria**: All internal packages ≥95%; cmd/burnnotice ≥90%; coverage gate updated and enforced.
 

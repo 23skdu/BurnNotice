@@ -125,10 +125,13 @@ func TestCoverageCmd_PolicyAndLedgerErrors(t *testing.T) {
 	if err := lcmd.Flags().Set("driver", "longbow"); err != nil {
 		t.Fatal(err)
 	}
-	if err := lcmd.Flags().Set("dsn", "bad:longbow:dsn"); err != nil {
+	// Valid longbow driver exercises the vector client fallback path with a temp-local DB.
+	if err := lcmd.Flags().Set("dsn", filepath.Join(t.TempDir(), "lb.db")); err != nil {
 		t.Fatal(err)
 	}
-	_ = ledgerCmd.RunE(lcmd, nil)
+	if err := ledgerCmd.RunE(lcmd, nil); err != nil {
+		t.Errorf("unexpected longbow ledger error: %v", err)
+	}
 }
 
 func TestCoverageCmd_ComplianceAndRegistryErrors(t *testing.T) {

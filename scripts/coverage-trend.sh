@@ -16,6 +16,7 @@ go test -coverprofile="$PROFILE" ./... >/dev/null 2>&1
 current="$(awk '
 	NR > 1 {
 		file = $1
+		sub(/:.*/, "", file)
 		if (file ~ /_templ\.go$/ || file ~ /\.pb\.go$/) next
 		pkg = file
 		sub(/\/[^\/]*$/, "", pkg)

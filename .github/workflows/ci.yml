@@ -33,6 +33,8 @@ jobs:
       run: make test-race
     - name: Coverage Gate
       run: make test-coverage-gate
+    - name: Coverage Trend Gate
+      run: make coverage-trend
     - name: Accuracy Gate (internal/ invariants, CKA, calibration, thresholds)
       run: make accuracy-gate
     - name: Oracle Gate (deterministic golden tests, -count=2)
