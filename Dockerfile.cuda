@@ -1,6 +1,6 @@
 # Compile CUDA kernel sources with nvcc in the NVIDIA CUDA devel image and archive
 # them for deployment alongside the Go binaries.
-FROM nvidia/cuda:12.4.1-devel-ubuntu22.04 AS cuda-kernels
+FROM nvidia/cuda:13.5.1-devel-ubuntu22.04 AS cuda-kernels
 
 WORKDIR /src
 COPY plugins/cuda_kernels.cu plugins/cuda_kernels.cu
