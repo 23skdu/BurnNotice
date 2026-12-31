@@ -38,7 +38,7 @@ RUN mkdir -p /out && \
         fi; \
     done
 
-FROM alpine:3.20
+FROM alpine:3.25
 
 LABEL com.burnnotice.native-platform="darwin/arm64" \
       com.burnnotice.metal-artifact="native-macos-binaries" \
